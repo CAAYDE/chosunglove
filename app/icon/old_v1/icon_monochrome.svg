@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<!-- 테마 아이콘(Android 13 이상)용 단색 레이어: 흰 타일에 글자 부분을 뚫음 -->
+<defs>
+<mask id="m">
+  <rect width="1024" height="1024" fill="#FFFFFF"/>
+  <g fill="none" stroke="#000000" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M294 421 L330 421" stroke-width="34"/>
+    <path d="M225 477 L399 477" stroke-width="36"/>
+    <path d="M244 548 L312 492 L380 548" stroke-width="36"/>
+    <path d="M612 590 L712 448 L812 590" stroke-width="40"/>
+  </g>
+</mask>
+</defs>
+<g transform="translate(512 512) scale(0.79) translate(-512 -512)" mask="url(#m)">
+<rect x="132" y="332" width="360" height="360" rx="68" fill="#FFFFFF"/>
+<rect x="532" y="332" width="360" height="360" rx="68" fill="#FFFFFF"/>
+</g>
+</svg>

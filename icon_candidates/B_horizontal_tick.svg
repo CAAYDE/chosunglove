@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<rect width="1024" height="1024" fill="#F6F3EC"/>
+<!-- ㅊ: 짧은 꼭지(가로획과 떨어짐) + 가로획 + 가로획 가운데에서 내려오는 ㅅ -->
+<rect x="132" y="332" width="360" height="360" rx="76" fill="#FF5A36"/>
+<g fill="none" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round" stroke-width="56">
+  <path d="M292 398 L332 398"/>
+  <path d="M222 468 L402 468"/>
+  <path d="M312 478 C 302 530, 272 566, 232 592"/>
+  <path d="M312 478 C 322 530, 352 566, 392 592"/>
+</g>
+<!-- ㅅ -->
+<rect x="532" y="332" width="360" height="360" rx="76" fill="#1E1E1E"/>
+<g fill="none" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round" stroke-width="58">
+  <path d="M712 430 C 702 510, 662 560, 614 594"/>
+  <path d="M712 430 C 722 510, 762 560, 810 594"/>
+</g>
+</svg>

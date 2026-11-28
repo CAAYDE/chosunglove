@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<!-- 테마 아이콘용 단색 레이어: 흰 타일에 글자 부분을 뚫음 -->
+<defs><mask id="m"><rect width="1024" height="1024" fill="#FFFFFF"/><g fill="none" stroke="#000000" stroke-linecap="round" stroke-linejoin="round" stroke-width="50">
+  <path d="M312 398 L312 440"/>
+  <path d="M220 450 L404 450"/>
+  <path d="M312 470 C 300 524, 262 560, 214 584"/>
+  <path d="M312 470 C 324 524, 362 560, 410 584"/>
+</g><g fill="none" stroke="#000000" stroke-linecap="round" stroke-linejoin="round" stroke-width="52">
+  <path d="M712 438 C 700 506, 658 552, 608 582"/>
+  <path d="M712 438 C 724 506, 766 552, 816 582"/>
+</g></mask></defs>
+<g transform="translate(512 512) scale(0.79) translate(-512 -512)" mask="url(#m)"><rect x="132" y="332" width="360" height="360" rx="72" fill="#FFFFFF"/><rect x="532" y="332" width="360" height="360" rx="72" fill="#FFFFFF"/></g>
+</svg>

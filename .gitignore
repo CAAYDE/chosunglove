@@ -1,0 +1,41 @@
+# 원본 사전 데이터 (약 1GB. 받는 방법은 tools/build_dict.py 주석 참고)
+data_raw/
+
+# 서명 키와 광고, 랭킹 설정 (절대 올리지 않는다)
+app/env/*.json
+!app/env/*.example.json
+key.properties
+*.jks
+*.keystore
+*.p12
+*.pem
+.env
+.env.*
+
+# 빌드 결과물
+*.aab
+*.apk
+__pycache__/
+*.pyc
+app/android/.kotlin/
+
+# 테스트와 화면 캡처가 만드는 파일 (다시 만들 수 있다)
+app/screenshots/out/
+app/screenshots/failures/
+app/test/failures/
+
+# 잘못 만들어진 임시 파일
+app/icon$n.png
+
+# 별도 저장소 (CAAYDE/app-policies, 개인정보처리방침 게시용)
+site/
+
+# 편집기, 도구, 운영체제 파일
+.idea/
+*.iml
+.vscode/
+.claude/
+.playwright-mcp/
+.DS_Store
+Thumbs.db
+*.log

@@ -1,0 +1,304 @@
+import 'dart:math';
+
+import 'package:flutter/material.dart';
+
+import '../app_scope.dart';
+import '../config.dart';
+import '../core/ads/ad_gate.dart';
+import '../core/ads/rewarded_flow.dart';
+import '../core/leaderboard/leaderboard_service.dart';
+import '../core/theme/app_theme.dart';
+import '../game/daily_schedule.dart';
+import '../game/game_controller.dart';
+import '../widgets/chosung_tiles.dart';
+import '../widgets/word_chip.dart';
+import 'game_screen.dart';
+import 'ranking_flow.dart';
+import 'share_sheet.dart';
+
+class ResultScreen extends StatefulWidget {
+  const ResultScreen({
+    super.key,
+    required this.mode,
+    required this.chosung,
+    required this.words,
+    required this.endReason,
+    this.puzzleNumber,
+    this.gameDate,
+    this.newPracticeBest = false,
+    this.justFinished = true,
+  });
+
+  final GameMode mode;
+  final String chosung;
+  final List<String> words;
+  final EndReason endReason;
+  final int? puzzleNumber;
+  final DateTime? gameDate;
+  final bool newPracticeBest;
+
+  /// 방금 끝난 게임이면 true. 홈에서 오늘 결과를 다시 볼 때는 false:
+  /// 리뷰 요청을 띄우지 않고, 점수 제출과 로그인 창도 띄우지 않는다.
+  final bool justFinished;
+
+  @override
+  State<ResultScreen> createState() => _ResultScreenState();
+}
+
+class _ResultScreenState extends State<ResultScreen> {
+  late final services = AppScope.of(context);
+  late final List<String> _missed = _computeMissed();
+  late final int _rareCount = widget.words.where((w) => !services.dictionary.isCommon(widget.chosung, w)).length;
+  bool _showAllMissed = false;
+  bool _missedUnlocked = false;
+  bool _started = false;
+  Future<MyRank?>? _rank;
+
+  bool get _isDaily => widget.mode == GameMode.daily;
+
+  List<String> _computeMissed() {
+    final missed = services.dictionary.missableFor(widget.chosung).difference(widget.words.toSet()).toList();
+    missed.shuffle(Random(widget.chosung.hashCode)); // 같은 초성이면 같은 순서
+    return missed;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+
+    // 더 보기 광고를 누를 가능성이 높으니 미리 불러둔다
+    if (_missed.length > AppConfig.freeMissedWords) services.ads.preload(AdPlacements.missedWordsAll);
+    if (_isDaily && services.leaderboard.enabled) _rank = _submitAndLoadRank();
+
+    if (!widget.justFinished) return;
+    // 오늘의 초성은 점수 제출(로그인 창이 뜰 수 있음)이 끝난 뒤에 리뷰를 묻는다. 그 밖에는 바로.
+    if (_rank == null) _askReviewSoon();
+  }
+
+  /// 기분 좋은 순간(10개 이상 찾았거나 연습 최고 기록 갱신)에 리뷰를 부탁한다.
+  /// 다른 창(Play 게임즈 로그인 창 등)이 떠 있으면 건너뛴다: 구글 창 두 개가 겹치고, 몇 번 안 되는 요청 기회를 날린다.
+  void _askReviewSoon() {
+    final happy = widget.words.length >= 10 || widget.newPracticeBest;
+    if (!happy) return;
+    Future.delayed(const Duration(milliseconds: 1500), () {
+      if (!mounted) return;
+      if (!(ModalRoute.of(context)?.isCurrent ?? false)) return;
+      // 네이티브 창(Play 게임즈 등)은 Flutter 화면이 아니라서, 앱이 앞에 있는지로 확인한다
+      if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) return;
+      services.review.maybeAsk(gamesPlayed: services.records.gamesPlayed, happyMoment: true);
+    });
+  }
+
+  /// 오늘의 초성이면 점수를 랭킹에 올리고 내 순위를 가져온다.
+  Future<MyRank?> _submitAndLoadRank() async {
+    final date = widget.gameDate;
+    final score = widget.words.length;
+    if (widget.justFinished && date != null) {
+      await services.dailySubmitter.submit(date, score: score, signInIfNeeded: true);
+      // 이번에 로그인 창을 띄웠다면 리뷰 요청은 다음 기회로 (창이 연달아 뜨지 않게)
+      if (mounted && !services.dailySubmitter.lastSubmitShowedSignIn) _askReviewSoon();
+    }
+    if (!mounted || !await services.leaderboard.isSignedIn()) return null;
+    // 올린 직후에는 순위에 바로 반영되지 않을 수 있어서, 내 점수가 보일 때까지 몇 번 다시 확인한다
+    for (var i = 0; i < 3; i++) {
+      final rank = await services.leaderboard.loadMyDailyRank();
+      if (rank != null && rank.score == score) return rank;
+      if (!mounted || i == 2) return null;
+      await Future<void>.delayed(const Duration(seconds: 1));
+    }
+    return null;
+  }
+
+  /// 처음 펼칠 때만 광고. 한 번 열면 이 화면에서는 자유롭게 접고 펼 수 있다.
+  Future<void> _toggleAllMissed() async {
+    if (_showAllMissed) {
+      setState(() => _showAllMissed = false);
+      return;
+    }
+    if (!_missedUnlocked) {
+      final result = await showRewardedAd(context, services.ads, AdPlacements.missedWordsAll);
+      if (result != AdResult.earned || !mounted) return;
+    }
+    setState(() {
+      _missedUnlocked = true;
+      _showAllMissed = true;
+    });
+  }
+
+  void _share() => showShareSheet(
+    context,
+    daily: _isDaily,
+    chosung: widget.chosung,
+    rareFlags: [for (final w in widget.words) !services.dictionary.isCommon(widget.chosung, w)],
+    rank: _rank,
+  );
+
+  void _playAgain() {
+    // 오늘의 초성과 방금 한 초성은 빼고 고른다
+    final next = services.schedule.pickPractice(gameDate: DailySchedule.gameDate(), alsoExclude: widget.chosung);
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(
+        builder: (_) => GameScreen(mode: GameMode.practice, chosung: next),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final score = widget.words.length;
+    // 섞어 둔 목록의 앞쪽부터 보여주므로 펼쳐도 처음 5개는 그대로 유지된다
+    final visibleMissed = _missed
+        .take(_showAllMissed ? AppConfig.unlockedMissedWords : AppConfig.freeMissedWords)
+        .toList();
+    final hasMoreMissed = _missed.length > AppConfig.freeMissedWords;
+
+    return Scaffold(
+      appBar: AppBar(title: Text(_isDaily ? DailySchedule.title(widget.puzzleNumber) : '연습 결과')),
+      // 주요 버튼은 엄지가 닿는 화면 아래쪽에 고정
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+          child: _isDaily
+              ? Row(
+                  children: [
+                    Expanded(
+                      child: services.leaderboard.enabled
+                          ? OutlinedButton(onPressed: () => openRanking(context, services), child: const Text('랭킹'))
+                          : OutlinedButton(onPressed: () => Navigator.of(context).pop(), child: const Text('홈으로')),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      flex: 2,
+                      child: FilledButton.icon(
+                        onPressed: _share,
+                        icon: const Icon(Icons.ios_share_rounded),
+                        label: const Text('결과 공유하기'),
+                      ),
+                    ),
+                  ],
+                )
+              : Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _share,
+                        icon: const Icon(Icons.ios_share_rounded),
+                        label: const Text('공유'),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      flex: 2,
+                      child: FilledButton(onPressed: _playAgain, child: const Text('다시 하기')),
+                    ),
+                  ],
+                ),
+        ),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+        children: [
+          Center(child: ChosungTiles(chosung: widget.chosung, size: 64)),
+          const SizedBox(height: 20),
+          Center(
+            child: TweenAnimationBuilder<int>(
+              tween: IntTween(begin: 0, end: score),
+              duration: Duration(milliseconds: 400 + score * 30),
+              curve: Curves.easeOutCubic,
+              builder: (context, v, _) =>
+                  Text('$v개', style: const TextStyle(fontSize: 64, fontWeight: FontWeight.w900, height: 1.1)),
+            ),
+          ),
+          if (_rank != null)
+            FutureBuilder<MyRank?>(
+              future: _rank,
+              builder: (context, snapshot) {
+                final rank = snapshot.data;
+                if (rank == null) return const SizedBox.shrink();
+                return Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Center(
+                    child: Text(
+                      '현재 ${rank.rank}위',
+                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, height: 1.5),
+                    ),
+                  ),
+                );
+              },
+            ),
+          if (_rareCount > 0) ...[
+            const SizedBox(height: 4),
+            Center(
+              child: Text(
+                '희귀 단어 $_rareCount개',
+                style: const TextStyle(color: Palette.inkSoft, fontSize: 16, fontWeight: FontWeight.w600, height: 1.5),
+              ),
+            ),
+          ],
+          const SizedBox(height: 32),
+          const _SectionTitle('내가 찾은 단어'),
+          const SizedBox(height: 10),
+          if (widget.words.isEmpty)
+            const Text('이번엔 하나도 못 찾았어요', style: TextStyle(color: Palette.inkSoft))
+          else
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final w in widget.words)
+                  WordChip(
+                    word: w,
+                    style: services.dictionary.isCommon(widget.chosung, w) ? WordChipStyle.found : WordChipStyle.rare,
+                  ),
+              ],
+            ),
+          if (_missed.isNotEmpty) ...[
+            const SizedBox(height: 32),
+            const _SectionTitle('놓친 단어'),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [for (final w in visibleMissed) WordChip(word: w, style: WordChipStyle.missed)],
+            ),
+            if (hasMoreMissed) ...[
+              const SizedBox(height: 12),
+              Center(
+                child: TextButton.icon(
+                  onPressed: _toggleAllMissed,
+                  icon: Icon(
+                    _showAllMissed
+                        ? Icons.expand_less_rounded
+                        : _missedUnlocked
+                        ? Icons.expand_more_rounded
+                        : Icons.play_circle_outline_rounded,
+                  ),
+                  label: Text(
+                    _showAllMissed
+                        ? '접기'
+                        : _missedUnlocked
+                        ? '더 보기'
+                        : '광고 보고 더 보기',
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(text, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800));
+  }
+}

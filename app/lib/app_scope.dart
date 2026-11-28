@@ -1,0 +1,111 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'core/ads/ad_config.dart';
+import 'core/ads/ad_gate.dart';
+import 'core/ads/admob_ads.dart';
+import 'core/ads/rewarded_ad_gate.dart';
+import 'core/feedback/feedback.dart';
+import 'core/leaderboard/leaderboard_config.dart';
+import 'core/leaderboard/leaderboard_service.dart';
+import 'core/review/review_prompter.dart';
+import 'core/settings/app_settings.dart';
+import 'game/daily_schedule.dart';
+import 'game/daily_score_submitter.dart';
+import 'game/records.dart';
+import 'game/word_dictionary.dart';
+
+/// 앱 전역 서비스 묶음.
+class AppServices {
+  AppServices({
+    required this.dictionary,
+    required this.schedule,
+    required this.records,
+    required this.settings,
+    required this.fx,
+    required this.ads,
+    required this.review,
+    required this.leaderboard,
+    required this.dailySubmitter,
+  });
+
+  final WordDictionary dictionary;
+  final DailySchedule schedule;
+  final Records records;
+  final AppSettings settings;
+  final Fx fx;
+  final AdGate ads;
+  final ReviewPrompter review;
+  final LeaderboardService leaderboard;
+  final DailyScoreSubmitter dailySubmitter;
+
+  static Future<AppServices> init() async {
+    final prefs = await SharedPreferences.getInstance();
+    final results = await Future.wait([WordDictionary.load(), DailySchedule.load()]);
+    final settings = AppSettings(prefs);
+    final records = Records(prefs);
+
+    // 광고와 랭킹은 안드로이드에서만 쓴다 (웹 미리보기, 테스트에서는 꺼짐)
+    final isAndroid = !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+    final AdGate ads;
+    if (isAndroid) {
+      final startup = AdMobStartup();
+      ads = RewardedAdGate(
+        client: AdMobRewardedClient(startup),
+        unitIds: AdConfig.unitIds,
+        loadTimeout: AdConfig.loadTimeout,
+        maxAge: AdConfig.adMaxAge,
+        warmUpTask: startup.canRequestAds,
+        privacyOptionsRequiredCheck: startup.privacyOptionsRequired,
+        showPrivacyOptionsForm: startup.showPrivacyOptions,
+      );
+    } else {
+      ads = const NoAdGate();
+    }
+
+    final LeaderboardService leaderboard = isAndroid && LeaderboardConfig.dailyLeaderboardId.isNotEmpty
+        ? PlayGamesLeaderboardService(leaderboardId: LeaderboardConfig.dailyLeaderboardId)
+        : const NoLeaderboardService();
+
+    return AppServices(
+      dictionary: results[0] as WordDictionary,
+      schedule: results[1] as DailySchedule,
+      records: records,
+      settings: settings,
+      fx: Fx(settings),
+      ads: ads,
+      review: ReviewPrompter(prefs),
+      leaderboard: leaderboard,
+      dailySubmitter: DailyScoreSubmitter(records: records, leaderboard: leaderboard),
+    );
+  }
+
+  /// 첫 화면이 뜬 뒤에 부르는 백그라운드 준비 (시작 속도에 영향을 주지 않게).
+  void startBackground() {
+    unawaited(() async {
+      try {
+        await records.pruneOldDaily(DailySchedule.gameDate());
+        ads.warmUp();
+        // 앱이 중간에 꺼져서 못 올린 오늘 점수가 있으면 올린다
+        await dailySubmitter.flush();
+      } catch (_) {
+        // 백그라운드 준비가 실패해도 게임에는 영향이 없다
+      }
+    }());
+  }
+}
+
+class AppScope extends InheritedWidget {
+  const AppScope({super.key, required this.services, required super.child});
+
+  final AppServices services;
+
+  static AppServices of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<AppScope>()!.services;
+
+  @override
+  bool updateShouldNotify(AppScope oldWidget) => services != oldWidget.services;
+}

@@ -1,0 +1,309 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../app_scope.dart';
+import '../config.dart';
+import '../core/theme/app_theme.dart';
+import '../game/daily_schedule.dart';
+import '../game/game_controller.dart';
+import '../game/records.dart';
+import '../widgets/chosung_tiles.dart';
+import '../widgets/how_to_play_dialog.dart';
+import 'game_screen.dart';
+import 'ranking_flow.dart';
+import 'result_screen.dart';
+import 'settings_screen.dart';
+
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
+  late final services = AppScope.of(context);
+  Timer? _clock;
+  DateTime _gameDate = DailySchedule.gameDate();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _clock = Timer.periodic(const Duration(seconds: 1), (_) => _refresh());
+    // 설치 후 첫 실행이면 게임 방법 안내
+    WidgetsBinding.instance.addPostFrameCallback((_) => _maybeShowHowTo());
+  }
+
+  Future<void> _maybeShowHowTo() async {
+    if (!mounted || services.settings.howToSeen) return;
+    await services.settings.markHowToSeen();
+    if (mounted) await showHowToPlayDialog(context);
+  }
+
+  /// 안드로이드 뒤로가기: 바로 종료하지 않고 한 번 묻는다.
+  Future<void> _confirmExit() async {
+    final exit = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('게임을 종료할까요?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('취소')),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('종료')),
+        ],
+      ),
+    );
+    if (exit == true) await SystemNavigator.pop();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refresh();
+  }
+
+  /// 오후 4시가 지나면 새 초성으로 자동 전환.
+  void _refresh() {
+    if (!mounted) return;
+    setState(() => _gameDate = DailySchedule.gameDate());
+  }
+
+  @override
+  void dispose() {
+    _clock?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  Future<void> _go(Widget screen) async {
+    services.fx.tap();
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
+    _refresh();
+  }
+
+  void _playDaily(String chosung, int number) =>
+      _go(GameScreen(mode: GameMode.daily, chosung: chosung, gameDate: _gameDate, puzzleNumber: number));
+
+  /// 이미 한 오늘의 초성 결과를 다시 본다.
+  void _openTodayResult(String chosung, int number, DailyRecord record) => _go(
+    ResultScreen(
+      mode: GameMode.daily,
+      chosung: chosung,
+      words: record.words,
+      endReason: EndReason.timeUp,
+      puzzleNumber: number,
+      gameDate: _gameDate,
+      justFinished: false,
+    ),
+  );
+
+  /// 개발용 빌드에서만: 카드를 길게 누르면 오늘 기록을 지워 다시 도전할 수 있게 한다.
+  Future<void> _debugResetToday() async {
+    await services.records.debugClearDaily(_gameDate);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('개발용: 오늘 기록을 지웠어요')));
+    _refresh();
+  }
+
+  void _playPractice() {
+    _go(
+      GameScreen(
+        mode: GameMode.practice,
+        chosung: services.schedule.pickPractice(gameDate: DailySchedule.gameDate()),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final schedule = services.schedule;
+    final records = services.records;
+    final chosung = schedule.chosungFor(_gameDate);
+    final number = schedule.puzzleNumber(_gameDate);
+    final record = records.dailyFor(_gameDate);
+    final streak = records.currentStreak(_gameDate);
+
+    final played = record != null;
+
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _confirmExit();
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text(AppConfig.appName, style: TextStyle(fontWeight: FontWeight.w800)),
+          actions: [
+            IconButton(icon: const Icon(Icons.settings_outlined), onPressed: () => _go(const SettingsScreen())),
+          ],
+        ),
+        // 내용이 화면에 다 들어가면 스크롤되지 않고, 당겨도 늘어나는 효과가 없게
+        body: ScrollConfiguration(
+          behavior: ScrollConfiguration.of(context).copyWith(overscroll: false),
+          child: ListView(
+            physics: const ClampingScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+            children: [
+              GestureDetector(
+                onTap: record == null ? null : () => _openTodayResult(chosung, number, record),
+                onLongPress: kDebugMode ? _debugResetToday : null,
+                child: _TodayCard(
+                  chosung: chosung,
+                  number: number,
+                  score: record?.score,
+                  untilNext: DailySchedule.untilNext(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: _StatTile(label: '연속 참여', value: '$streak일'),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: _StatTile(label: '최장 연속', value: '${records.bestStreak}일'),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: _StatTile(label: '연습 최고', value: '${records.practiceBest}개'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        // 주요 버튼은 엄지가 닿는 화면 아래쪽에 고정
+        bottomNavigationBar: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+            // 배치는 항상 같게 두고, 오늘의 초성을 이미 했으면 큰 버튼만 "도전 완료"로 비활성화
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _playPractice,
+                        icon: const Icon(Icons.shuffle_rounded),
+                        label: const Text('연습 모드'),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    // 랭킹은 Play 게임즈 리더보드 ID가 설정된 빌드에서만 켜진다
+                    Expanded(
+                      child: services.leaderboard.enabled
+                          ? OutlinedButton(onPressed: () => openRanking(context, services), child: const Text('랭킹'))
+                          : const OutlinedButton(onPressed: null, child: Text('랭킹 (준비 중)')),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                if (played)
+                  FilledButton.icon(
+                    onPressed: null,
+                    style: FilledButton.styleFrom(
+                      disabledBackgroundColor: Palette.line,
+                      disabledForegroundColor: Palette.inkSoft,
+                    ),
+                    icon: const Icon(Icons.check_rounded),
+                    label: const Text('오늘의 초성 도전 완료'),
+                  )
+                else
+                  FilledButton(onPressed: () => _playDaily(chosung, number), child: const Text('오늘의 초성 도전하기')),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TodayCard extends StatelessWidget {
+  const _TodayCard({required this.chosung, required this.number, required this.score, required this.untilNext});
+
+  final String chosung;
+  final int number;
+  final int? score;
+  final Duration untilNext;
+
+  String _fmt(Duration d) {
+    final h = d.inHours;
+    final m = d.inMinutes % 60;
+    final s = d.inSeconds % 60;
+    return '${h.toString().padLeft(2, '0')}:${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final played = score != null;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
+      decoration: BoxDecoration(color: Palette.card, borderRadius: BorderRadius.circular(24)),
+      child: Column(
+        children: [
+          Text(
+            DailySchedule.title(number),
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Palette.inkSoft),
+          ),
+          const SizedBox(height: 16),
+          ChosungTiles(chosung: chosung, size: 96, dark: !played),
+          const SizedBox(height: 20),
+          if (!played)
+            const Text(
+              '60초 동안 이 초성의 2글자 단어를\n최대한 많이 입력하세요',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 15, height: 1.5, color: Palette.inkSoft),
+            )
+          else
+            Text('오늘 기록 $score개', style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900)),
+          if (played) ...[
+            const SizedBox(height: 4),
+            const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  '결과 보기',
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Palette.inkSoft),
+                ),
+                Icon(Icons.chevron_right_rounded, size: 18, color: Palette.inkSoft),
+              ],
+            ),
+          ],
+          const SizedBox(height: 16),
+          Text(
+            '다음 초성까지 ${_fmt(untilNext)}',
+            style: const TextStyle(color: Palette.inkSoft, fontSize: 14, fontFeatures: [FontFeature.tabularFigures()]),
+          ),
+          const Text('매일 오후 4시에 새 초성이 열려요', style: TextStyle(color: Palette.inkSoft, fontSize: 12)),
+        ],
+      ),
+    );
+  }
+}
+
+class _StatTile extends StatelessWidget {
+  const _StatTile({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 14),
+      decoration: BoxDecoration(color: Palette.card, borderRadius: BorderRadius.circular(16)),
+      child: Column(
+        children: [
+          Text(value, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 2),
+          Text(label, style: const TextStyle(fontSize: 12, color: Palette.inkSoft)),
+        ],
+      ),
+    );
+  }
+}

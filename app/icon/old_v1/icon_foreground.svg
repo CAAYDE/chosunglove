@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<!-- 적응형 아이콘 전경: icon_master.svg의 타일을 79%로 줄여 안전 영역(지름 약 630px) 안에 배치 -->
+<g transform="translate(512 512) scale(0.79) translate(-512 -512)">
+<rect x="132" y="332" width="360" height="360" rx="68" fill="#FF5A36"/>
+<g fill="none" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M294 421 L330 421" stroke-width="34"/>
+  <path d="M225 477 L399 477" stroke-width="36"/>
+  <path d="M244 548 L312 492 L380 548" stroke-width="36"/>
+</g>
+<rect x="532" y="332" width="360" height="360" rx="68" fill="#1E1E1E"/>
+<path d="M612 590 L712 448 L812 590" fill="none" stroke="#FFFFFF" stroke-width="40" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+</svg>

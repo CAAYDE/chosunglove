@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ic_launcher_background">#F6F3EC</color>
+    <!-- 앱 시작 화면 배경 (앱의 종이색과 같게) -->
+    <color name="splash_background">#F6F3EC</color>
+</resources>
