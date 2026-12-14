@@ -39,3 +39,7 @@ site/
 .DS_Store
 Thumbs.db
 *.log
+
+# Gradle 캐시
+.gradle/
+.kotlin/
