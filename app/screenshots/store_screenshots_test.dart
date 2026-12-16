@@ -56,10 +56,18 @@ Future<AppServices> _services({Map<String, Object> prefs = const {}}) async {
     fx: Fx(settings, loadSounds: false),
     ads: const NoAdGate(),
     review: ReviewPrompter(p),
-    leaderboard: const NoLeaderboardService(),
+    leaderboard: const _ShownLeaderboard(),
     dailySubmitter: DailyScoreSubmitter(records: records, leaderboard: const NoLeaderboardService()),
     reminders: DailyReminders(p, records: records, gate: const NoNotificationGate()),
   );
+}
+
+/// 실제 앱처럼 랭킹 버튼이 켜진 화면을 찍기 위한 것. 로그인은 안 된 상태.
+class _ShownLeaderboard extends NoLeaderboardService {
+  const _ShownLeaderboard();
+
+  @override
+  bool get enabled => true;
 }
 
 Widget _app(AppServices s, Widget home) => AppScope(
@@ -89,10 +97,12 @@ void main() {
   testWidgets('홈과 첫 실행 안내', (tester) async {
     final s = await _services();
     await tester.pumpWidget(_app(s, const HomeScreen()));
+    await tester.pump(); // 첫 실행 여부를 저장한 뒤 안내 팝업이 열린다
     await tester.pump(const Duration(milliseconds: 900)); // 안내 팝업 등장 애니메이션
     await _shot(tester, 's0_howto');
 
     await tester.tap(find.text('시작하기'));
+    await tester.pump(); // 팝업이 닫히기 시작
     await tester.pump(const Duration(milliseconds: 900));
     await _shot(tester, 's1_home');
   });
