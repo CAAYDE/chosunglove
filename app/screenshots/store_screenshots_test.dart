@@ -32,6 +32,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 const _size = Size(1080, 2340); // 갤럭시 M20 화면 비율
 const _dpr = 2.625;
 
+/// 결과 화면용. 단어 칩 5개가 한 줄에 딱 맞는 폭(약 368dp)이라 오른쪽이 비어 보이지 않는다.
+const _resultDpr = 2.935;
+
 Future<void> _loadFont(String family, List<String> paths) async {
   final loader = FontLoader(family);
   for (final p in paths) {
@@ -110,7 +113,7 @@ void main() {
   testWidgets('카운트다운, 게임 중, 결과', (tester) async {
     final s = await _services(prefs: {'onboarding_how_to_seen': true});
     final date = DailySchedule.gameDate();
-    final chosung = s.schedule.chosungFor(date);
+    const chosung = 'ㅈㅅ'; // 찍는 날짜와 상관없이 스토어 이미지끼리 같은 초성이 나오게
 
     // 흔한 단어 9개 + 희귀 단어 2개. 사전 전체에서 고르게 뽑아 실제 플레이처럼 보이게 한다
     final common = s.dictionary.commonFor(chosung).toList()..sort();
@@ -159,6 +162,8 @@ void main() {
     }
     await tester.pump(const Duration(milliseconds: 600));
     await _shot(tester, 's3_game');
+
+    tester.view.devicePixelRatio = _resultDpr;
 
     // 시간 종료까지 진행 → 결과 화면
     for (var i = 0; i < 70; i++) {
