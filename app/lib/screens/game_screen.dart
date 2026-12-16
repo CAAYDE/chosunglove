@@ -55,6 +55,10 @@ class _GameScreenState extends State<GameScreen> {
 
   bool get _isDaily => widget.mode == GameMode.daily;
 
+  /// 화면에 보여 줄 초성. 오늘의 초성은 시간이 흐르기 시작할 때 공개한다.
+  /// 카운트다운에서는 기록 없이 나갈 수 있어서, 그때 보이면 미리 보고 준비한 뒤 다시 들어올 수 있다.
+  String get _shownChosung => _isDaily && _game!.phase == GamePhase.ready ? ChosungTiles.hidden : widget.chosung;
+
   String get _revivePlacement => _isDaily ? AdPlacements.dailyRevive : AdPlacements.practiceRevive;
 
   /// 부활 규칙: 한 판에 한 번, 목숨 1개.
@@ -301,7 +305,7 @@ class _GameScreenState extends State<GameScreen> {
               Column(
                 children: [
                   const SizedBox(height: 8),
-                  ChosungTiles(chosung: widget.chosung, size: 76),
+                  ChosungTiles(chosung: _shownChosung, size: 76),
                   const SizedBox(height: 20),
                   _StatusBar(game: game),
                   const SizedBox(height: 12),
@@ -333,7 +337,7 @@ class _GameScreenState extends State<GameScreen> {
                               // 삼성 키보드 등에서 한글 입력이 막힌다 (Flutter TextInputPlugin.java 참고).
                               textInputAction: TextInputAction.send,
                               style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
-                              decoration: InputDecoration(hintText: widget.chosung),
+                              decoration: InputDecoration(hintText: _shownChosung),
                               onSubmitted: _submit,
                               onEditingComplete: () {}, // 제출 후에도 키보드 유지
                             ),
@@ -354,7 +358,7 @@ class _GameScreenState extends State<GameScreen> {
                   ),
                 ],
               ),
-              if (game.phase == GamePhase.ready) _CountdownOverlay(count: _countdown, chosung: widget.chosung),
+              if (game.phase == GamePhase.ready) _CountdownOverlay(count: _countdown, chosung: _shownChosung),
             ],
           ),
         ),
@@ -470,7 +474,7 @@ class _CountdownOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // 카운트다운 동안 초성을 크게 보여줘서 미리 생각할 시간을 준다
+    // 연습은 초성을 크게 보여줘서 미리 생각할 시간을 주고, 오늘의 초성은 가린 채로 센다
     return Positioned.fill(
       child: ColoredBox(
         color: Palette.paper,

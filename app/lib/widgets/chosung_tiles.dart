@@ -6,6 +6,9 @@ import '../core/theme/app_theme.dart';
 class ChosungTiles extends StatelessWidget {
   const ChosungTiles({super.key, required this.chosung, this.size = 88, this.dark = true});
 
+  /// 아직 공개하지 않은 초성 자리에 넣는 값. 공개되면 타일이 새로 튀어나온다.
+  static const hidden = '??';
+
   final String chosung;
   final double size;
   final bool dark;

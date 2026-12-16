@@ -269,11 +269,12 @@ class _TodayCard extends StatelessWidget {
             style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Palette.inkSoft),
           ),
           const SizedBox(height: 16),
-          ChosungTiles(chosung: chosung, size: 96, dark: !played),
+          // 미리 단어를 준비하지 못하게, 도전하기 전에는 초성을 가린다
+          ChosungTiles(chosung: played ? chosung : ChosungTiles.hidden, size: 96, dark: !played),
           const SizedBox(height: 20),
           if (!played)
             const Text(
-              '60초 동안 이 초성의 2글자 단어를\n최대한 많이 입력하세요',
+              '3초를 센 뒤 초성이 공개되고\n바로 60초가 시작돼요',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 15, height: 1.5, color: Palette.inkSoft),
             )
