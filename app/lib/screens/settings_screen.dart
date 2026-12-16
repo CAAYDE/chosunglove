@@ -5,6 +5,7 @@ import '../app_scope.dart';
 import '../config.dart';
 import '../core/contact/contact_mail.dart';
 import '../core/theme/app_theme.dart';
+import '../game/daily_reminders.dart';
 import '../game/daily_schedule.dart';
 import '../widgets/how_to_play_dialog.dart';
 import 'license_screen.dart';
@@ -38,6 +39,7 @@ class SettingsScreen extends StatelessWidget {
               title: const Text('진동'),
               trailing: Switch(value: settings.haptics, onChanged: (v) => settings.haptics = v),
             ),
+            if (services.reminders.supported) _ReminderTile(reminders: services.reminders),
             const Divider(color: Palette.line),
             ListTile(
               title: const Text('게임 방법'),
@@ -81,6 +83,72 @@ class SettingsScreen extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// 알림 스위치. 휴대폰 설정에서 막혀 있으면 꺼진 것으로 보여 주고, 켜려 하면 휴대폰 설정으로 안내한다.
+class _ReminderTile extends StatefulWidget {
+  const _ReminderTile({required this.reminders});
+
+  final DailyReminders reminders;
+
+  @override
+  State<_ReminderTile> createState() => _ReminderTileState();
+}
+
+class _ReminderTileState extends State<_ReminderTile> with WidgetsBindingObserver {
+  bool _allowed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _check();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// 휴대폰 설정에서 바꾸고 돌아왔을 때 다시 확인한다.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _check();
+  }
+
+  Future<void> _check() async {
+    final allowed = await widget.reminders.gate.allowedBySystem();
+    if (mounted) setState(() => _allowed = allowed);
+  }
+
+  Future<void> _set(bool on) async {
+    if (!on) {
+      await widget.reminders.turnOff();
+      if (mounted) setState(() {});
+      return;
+    }
+    final messenger = ScaffoldMessenger.of(context);
+    final allowed = await widget.reminders.turnOn();
+    if (!mounted) return;
+    setState(() => _allowed = allowed);
+    if (allowed) return;
+    messenger.showSnackBar(
+      SnackBar(
+        content: const Text('휴대폰 설정에서 알림을 허용해 주세요'),
+        action: SnackBarAction(label: '설정 열기', onPressed: widget.reminders.gate.openSystemSettings),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      title: const Text('알림'),
+      subtitle: const Text('매일 오후 4시 새 초성, 연속 기록이 끊기기 전'),
+      trailing: Switch(value: widget.reminders.enabled && _allowed, onChanged: _set),
     );
   }
 }

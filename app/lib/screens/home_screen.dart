@@ -69,7 +69,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   /// 오후 4시가 지나면 새 초성으로 자동 전환.
   void _refresh() {
     if (!mounted) return;
-    setState(() => _gameDate = DailySchedule.gameDate());
+    final date = DailySchedule.gameDate();
+    if (date != _gameDate) unawaited(services.reminders.refresh());
+    setState(() => _gameDate = date);
   }
 
   @override
@@ -116,6 +118,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final messenger = ScaffoldMessenger.of(context);
     final result = await showRewardedAd(context, services.ads, AdPlacements.streakShield);
     if (result != AdResult.earned || !await services.records.chargeShield(date)) return;
+    unawaited(services.reminders.refresh());
     messenger.showSnackBar(const SnackBar(content: Text('보호권 1개를 받았어요')));
     _refresh();
   }

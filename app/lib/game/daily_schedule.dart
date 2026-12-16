@@ -32,10 +32,13 @@ class DailySchedule {
     return DateTime.utc(t.year, t.month, t.day);
   }
 
+  /// [gameDate]의 초성이 열리는 시각 (UTC).
+  static DateTime opensAt(DateTime gameDate) => gameDate.add(_offset);
+
   /// 다음 초성 공개까지 남은 시간.
   static Duration untilNext([DateTime? now]) {
     final nowUtc = (now ?? DateTime.now()).toUtc();
-    final nextReset = gameDate(nowUtc).add(const Duration(days: 1)).add(_offset);
+    final nextReset = opensAt(gameDate(nowUtc).add(const Duration(days: 1)));
     return nextReset.difference(nowUtc);
   }
 

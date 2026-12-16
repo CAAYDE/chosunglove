@@ -96,7 +96,10 @@ class _GameScreenState extends State<GameScreen> {
   }
 
   Future<void> _begin() async {
-    if (_isDaily) await services.records.startDaily(widget.gameDate!, widget.chosung);
+    if (_isDaily) {
+      await services.records.startDaily(widget.gameDate!, widget.chosung);
+      unawaited(services.reminders.refresh()); // 오늘은 했으니 연속 기록 경고를 미룬다
+    }
     // 기록을 저장하는 사이 화면을 나갔으면 (카운트다운 중에는 뒤로가기가 허용됨) 시작하지 않는다
     if (!mounted) return;
     if (!_isDaily) services.practiceDeck.markPlayed(widget.chosung);

@@ -11,6 +11,7 @@ import '../core/theme/app_theme.dart';
 import '../game/daily_schedule.dart';
 import '../game/game_controller.dart';
 import '../widgets/chosung_tiles.dart';
+import '../widgets/reminder_offer_dialog.dart';
 import '../widgets/word_chip.dart';
 import 'game_screen.dart';
 import 'ranking_flow.dart';
@@ -73,20 +74,26 @@ class _ResultScreenState extends State<ResultScreen> {
     if (_isDaily && services.leaderboard.enabled) _rank = _submitAndLoadRank();
 
     if (!widget.justFinished) return;
-    // 오늘의 초성은 점수 제출(로그인 창이 뜰 수 있음)이 끝난 뒤에 리뷰를 묻는다. 그 밖에는 바로.
-    if (_rank == null) _askReviewSoon();
+    // 오늘의 초성은 점수 제출(로그인 창이 뜰 수 있음)이 끝난 뒤에 묻는다. 그 밖에는 바로.
+    if (_rank == null) _askSoon();
   }
 
-  /// 기분 좋은 순간(10개 이상 찾았거나 연습 최고 기록 갱신)에 리뷰를 부탁한다.
+  /// 한 번에 하나만 묻는다: 오늘의 초성 뒤에는 알림을 먼저 권하고(평생 한 번),
+  /// 아니면 기분 좋은 순간(10개 이상 찾았거나 연습 최고 기록 갱신)에 리뷰를 부탁한다.
   /// 다른 창(Play 게임즈 로그인 창 등)이 떠 있으면 건너뛴다: 구글 창 두 개가 겹치고, 몇 번 안 되는 요청 기회를 날린다.
-  void _askReviewSoon() {
+  void _askSoon({bool signInShown = false}) {
     final happy = widget.words.length >= 10 || widget.newPracticeBest;
-    if (!happy) return;
     Future.delayed(const Duration(milliseconds: 1500), () {
       if (!mounted) return;
       if (!(ModalRoute.of(context)?.isCurrent ?? false)) return;
       // 네이티브 창(Play 게임즈 등)은 Flutter 화면이 아니라서, 앱이 앞에 있는지로 확인한다
       if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) return;
+      if (_isDaily && services.reminders.shouldOffer(signInShown: signInShown)) {
+        showReminderOffer(context, services.reminders);
+        return;
+      }
+      // 이번에 로그인 창을 띄웠다면 리뷰 요청은 다음 기회로 (창이 연달아 뜨지 않게)
+      if (!happy || signInShown) return;
       services.review.maybeAsk(gamesPlayed: services.records.gamesPlayed, happyMoment: true);
     });
   }
@@ -97,8 +104,7 @@ class _ResultScreenState extends State<ResultScreen> {
     final score = widget.words.length;
     if (widget.justFinished && date != null) {
       await services.dailySubmitter.submit(date, score: score, signInIfNeeded: true);
-      // 이번에 로그인 창을 띄웠다면 리뷰 요청은 다음 기회로 (창이 연달아 뜨지 않게)
-      if (mounted && !services.dailySubmitter.lastSubmitShowedSignIn) _askReviewSoon();
+      if (mounted) _askSoon(signInShown: services.dailySubmitter.lastSubmitShowedSignIn);
     }
     if (!mounted || !await services.leaderboard.isSignedIn()) return null;
     // 올린 직후에는 순위에 바로 반영되지 않을 수 있어서, 내 점수가 보일 때까지 몇 번 다시 확인한다

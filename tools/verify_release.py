@@ -44,7 +44,9 @@ ALLOWED_PERMISSIONS = {
     'android.permission.ACCESS_ADSERVICES_TOPICS',
     'android.permission.WAKE_LOCK',                       # WorkManager (광고, Play 서비스 라이브러리)
     'android.permission.FOREGROUND_SERVICE',
-    'android.permission.RECEIVE_BOOT_COMPLETED',
+    'android.permission.RECEIVE_BOOT_COMPLETED',          # WorkManager, 재부팅 뒤 알림 다시 예약
+    'android.permission.POST_NOTIFICATIONS',              # 오늘의 초성 알림 (사용자가 켤 때만 요청)
+    'android.permission.VIBRATE',                         # 알림 진동
     f'{PACKAGE}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION', # AndroidX 내부용
 }
 FORBIDDEN_FILES = re.compile(r'(\.jks|\.keystore|key\.properties|release\.json|\.pem|\.p12|\.env)$', re.I)
@@ -81,6 +83,10 @@ def check_files(z):
         fail('키나 비밀 설정 파일이 들어 있음: ' + ', '.join(bad))
     else:
         ok('키 파일, 비밀 설정 파일 없음')
+    if any('/ic_notification.' in n for n in z.namelist()):
+        ok('알림 아이콘 들어 있음')
+    else:
+        fail('알림 아이콘이 축소로 지워짐. 알림이 뜨지 않는다 (res/raw/keep.xml 확인)')
 
 
 def check_signature():

@@ -11,8 +11,10 @@ import 'core/ads/rewarded_ad_gate.dart';
 import 'core/feedback/feedback.dart';
 import 'core/leaderboard/leaderboard_config.dart';
 import 'core/leaderboard/leaderboard_service.dart';
+import 'core/notifications/notification_gate.dart';
 import 'core/review/review_prompter.dart';
 import 'core/settings/app_settings.dart';
+import 'game/daily_reminders.dart';
 import 'game/daily_schedule.dart';
 import 'game/daily_score_submitter.dart';
 import 'game/practice_deck.dart';
@@ -32,6 +34,7 @@ class AppServices {
     required this.review,
     required this.leaderboard,
     required this.dailySubmitter,
+    required this.reminders,
   });
 
   final WordDictionary dictionary;
@@ -44,6 +47,7 @@ class AppServices {
   final ReviewPrompter review;
   final LeaderboardService leaderboard;
   final DailyScoreSubmitter dailySubmitter;
+  final DailyReminders reminders;
 
   static Future<AppServices> init() async {
     final prefs = await SharedPreferences.getInstance();
@@ -52,7 +56,7 @@ class AppServices {
     final settings = AppSettings(prefs);
     final records = Records(prefs);
 
-    // 광고와 랭킹은 안드로이드에서만 쓴다 (웹 미리보기, 테스트에서는 꺼짐)
+    // 광고, 랭킹, 알림은 안드로이드에서만 쓴다 (웹 미리보기, 테스트에서는 꺼짐)
     final isAndroid = !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
     final AdGate ads;
@@ -86,6 +90,11 @@ class AppServices {
       review: ReviewPrompter(prefs),
       leaderboard: leaderboard,
       dailySubmitter: DailyScoreSubmitter(records: records, leaderboard: leaderboard),
+      reminders: DailyReminders(
+        prefs,
+        records: records,
+        gate: isAndroid ? LocalNotificationGate() : const NoNotificationGate(),
+      ),
     );
   }
 
@@ -98,6 +107,7 @@ class AppServices {
       try {
         await records.pruneOldDaily(DailySchedule.gameDate());
         ads.warmUp();
+        await reminders.refresh();
         // 앱이 중간에 꺼져서 못 올린 오늘 점수가 있으면 올린다
         await dailySubmitter.flush();
       } catch (_) {

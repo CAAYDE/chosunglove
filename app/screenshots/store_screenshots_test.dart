@@ -12,9 +12,11 @@ import 'package:chosung_game/config.dart';
 import 'package:chosung_game/core/ads/ad_gate.dart';
 import 'package:chosung_game/core/feedback/feedback.dart';
 import 'package:chosung_game/core/leaderboard/leaderboard_service.dart';
+import 'package:chosung_game/core/notifications/notification_gate.dart';
 import 'package:chosung_game/core/review/review_prompter.dart';
 import 'package:chosung_game/core/settings/app_settings.dart';
 import 'package:chosung_game/core/theme/app_theme.dart';
+import 'package:chosung_game/game/daily_reminders.dart';
 import 'package:chosung_game/game/daily_schedule.dart';
 import 'package:chosung_game/game/daily_score_submitter.dart';
 import 'package:chosung_game/game/practice_deck.dart';
@@ -56,6 +58,7 @@ Future<AppServices> _services({Map<String, Object> prefs = const {}}) async {
     review: ReviewPrompter(p),
     leaderboard: const NoLeaderboardService(),
     dailySubmitter: DailyScoreSubmitter(records: records, leaderboard: const NoLeaderboardService()),
+    reminders: DailyReminders(p, records: records, gate: const NoNotificationGate()),
   );
 }
 
