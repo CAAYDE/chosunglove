@@ -6,6 +6,8 @@ import 'package:flutter/services.dart';
 
 import '../app_scope.dart';
 import '../config.dart';
+import '../core/ads/ad_gate.dart';
+import '../core/ads/rewarded_flow.dart';
 import '../core/theme/app_theme.dart';
 import '../game/daily_schedule.dart';
 import '../game/game_controller.dart';
@@ -107,6 +109,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     _refresh();
   }
 
+  /// 광고를 끝까지 보면 보호권 1개. 광고를 보는 사이 오후 4시가 지나도 누른 날 기준으로 준다.
+  Future<void> _chargeShield() async {
+    services.fx.tap();
+    final date = _gameDate;
+    final messenger = ScaffoldMessenger.of(context);
+    final result = await showRewardedAd(context, services.ads, AdPlacements.streakShield);
+    if (result != AdResult.earned || !await services.records.chargeShield(date)) return;
+    messenger.showSnackBar(const SnackBar(content: Text('보호권 1개를 받았어요')));
+    _refresh();
+  }
+
   void _playPractice() {
     _go(GameScreen(mode: GameMode.practice, chosung: services.nextPracticeChosung()));
   }
@@ -166,6 +179,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     child: _StatTile(label: '연습 최고', value: '${records.practiceBest}개'),
                   ),
                 ],
+              ),
+              const SizedBox(height: 12),
+              _ShieldRow(
+                left: records.shieldsLeft(_gameDate),
+                inUse: records.shieldsInUse(_gameDate),
+                streak: streak,
+                onCharge: records.canChargeShield(_gameDate) ? _chargeShield : null,
               ),
             ],
           ),
@@ -275,6 +295,60 @@ class _TodayCard extends StatelessWidget {
             style: const TextStyle(color: Palette.inkSoft, fontSize: 14, fontFeatures: [FontFeature.tabularFigures()]),
           ),
           const Text('매일 오후 4시에 새 초성이 열려요', style: TextStyle(color: Palette.inkSoft, fontSize: 12)),
+        ],
+      ),
+    );
+  }
+}
+
+/// 연속 보호권 안내. 지금 보호권으로 버티는 중이면 그 사실을 먼저 알린다.
+class _ShieldRow extends StatelessWidget {
+  const _ShieldRow({required this.left, required this.inUse, required this.streak, required this.onCharge});
+
+  final int left;
+  final int inUse;
+  final int streak;
+
+  /// 광고로 채울 수 있을 때만. 보호권으로 버티는 중에는 도전이 먼저라서 버튼을 숨긴다.
+  final VoidCallback? onCharge;
+
+  @override
+  Widget build(BuildContext context) {
+    final protecting = inUse > 0;
+    final title = protecting ? '보호권이 $streak일 연속을 지켰어요' : '연속 보호권 $left개';
+    final body = protecting
+        ? '오늘 도전하면 ${streak + 1}일로 이어져요. 남은 보호권 $left개'
+        : switch (left) {
+            0 => '${Records.shieldEveryDays}일 연속 참여하면 1개를 받아요',
+            1 => '하루 쉬어도 연속 기록이 이어져요',
+            _ => '$left일 쉬어도 연속 기록이 이어져요',
+          };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      decoration: BoxDecoration(color: Palette.card, borderRadius: BorderRadius.circular(16)),
+      child: Row(
+        children: [
+          Icon(
+            left > 0 || protecting ? Icons.shield_rounded : Icons.shield_outlined,
+            color: protecting ? Palette.accent : Palette.inkSoft,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 2),
+                Text(body, style: const TextStyle(fontSize: 12, color: Palette.inkSoft)),
+              ],
+            ),
+          ),
+          if (onCharge != null && !protecting)
+            TextButton.icon(
+              onPressed: onCharge,
+              icon: const Icon(Icons.play_circle_outline_rounded),
+              label: const Text('광고 보고 +1'),
+            ),
         ],
       ),
     );

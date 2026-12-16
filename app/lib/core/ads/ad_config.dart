@@ -24,6 +24,11 @@ abstract final class AdConfig {
     defaultValue: googleTestRewardedUnit,
   );
 
+  static const streakShieldUnit = String.fromEnvironment(
+    'ADMOB_REWARDED_STREAK_SHIELD',
+    defaultValue: googleTestRewardedUnit,
+  );
+
   /// 쉼표로 구분한 테스트 기기 ID. 실제 광고 ID로 개발 기기에서 확인할 때만 쓴다.
   /// (기기 ID는 앱을 실행하면 logcat에 "Use RequestConfiguration.Builder().setTestDeviceIds" 문구로 나온다)
   static const _testDeviceIds = String.fromEnvironment('ADMOB_TEST_DEVICE_IDS');
@@ -36,6 +41,7 @@ abstract final class AdConfig {
     AdPlacements.practiceRevive: practiceReviveUnit,
     AdPlacements.dailyRevive: dailyReviveUnit,
     AdPlacements.missedWordsAll: missedWordsUnit,
+    AdPlacements.streakShield: streakShieldUnit,
   };
 
   /// 광고를 불러올 때까지 기다리는 최대 시간. 넘으면 "광고를 불러오지 못했어요"

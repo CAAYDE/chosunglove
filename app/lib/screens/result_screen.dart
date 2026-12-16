@@ -135,6 +135,17 @@ class _ResultScreenState extends State<ResultScreen> {
     rank: _rank,
   );
 
+  /// 이날 보호권을 쓰거나 받았으면 알려 주는 문구.
+  String? get _streakNotice {
+    final date = widget.gameDate;
+    final event = _isDaily && date != null ? services.records.streakEventFor(date) : null;
+    if (event == null) return null;
+    return [
+      if (event.shieldsUsed > 0) '보호권 ${event.shieldsUsed}개를 써서 ${event.streak}일 연속으로 이어졌어요',
+      if (event.shieldEarned) '${event.streak}일 연속 참여로 보호권 1개를 받았어요',
+    ].join('\n');
+  }
+
   void _playAgain() {
     final next = services.nextPracticeChosung();
     Navigator.of(context).pushReplacement(
@@ -233,6 +244,22 @@ class _ResultScreenState extends State<ResultScreen> {
               child: Text(
                 '희귀 단어 $_rareCount개',
                 style: const TextStyle(color: Palette.inkSoft, fontSize: 16, fontWeight: FontWeight.w600, height: 1.5),
+              ),
+            ),
+          ],
+          if (_streakNotice case final notice?) ...[
+            const SizedBox(height: 20),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              decoration: BoxDecoration(color: Palette.card, borderRadius: BorderRadius.circular(16)),
+              child: Row(
+                children: [
+                  const Icon(Icons.shield_rounded, color: Palette.accent),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(notice, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, height: 1.5)),
+                  ),
+                ],
               ),
             ),
           ],

@@ -60,6 +60,7 @@ abstract final class AdPlacements {
   static const practiceRevive = 'practice_revive';
   static const dailyRevive = 'daily_revive';
   static const missedWordsAll = 'missed_words_all';
+  static const streakShield = 'streak_shield';
 
-  static const all = [practiceRevive, dailyRevive, missedWordsAll];
+  static const all = [practiceRevive, dailyRevive, missedWordsAll, streakShield];
 }

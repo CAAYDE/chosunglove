@@ -24,6 +24,7 @@ pgsAppId=123456789012
   "ADMOB_REWARDED_PRACTICE_REVIVE": "ca-app-pub-xxxxxxxxxxxxxxxx/1111111111",
   "ADMOB_REWARDED_DAILY_REVIVE": "ca-app-pub-xxxxxxxxxxxxxxxx/3333333333",
   "ADMOB_REWARDED_MISSED_WORDS": "ca-app-pub-xxxxxxxxxxxxxxxx/2222222222",
+  "ADMOB_REWARDED_STREAK_SHIELD": "ca-app-pub-xxxxxxxxxxxxxxxx/4444444444",
   "ADMOB_TEST_DEVICE_IDS": "",
   "PGS_LEADERBOARD_DAILY": "CgkIxxxxxxxxxxxxxxxx"
 }
@@ -40,10 +41,11 @@ pgsAppId=123456789012
 1. [admob.google.com](https://admob.google.com) 가입 (개인 구글 계정 추천, 수익 지급은 본인 명의)
 2. **앱 추가**: Android, 아직 스토어에 없으면 "아니요"로 만들고 출시 후 스토어 앱과 연결
 3. 만든 앱의 **앱 ID**(`~`가 들어간 것) → `key.properties`의 `admobAppId`
-4. **광고 단위 3개** 만들기, 형식은 모두 "보상형"
+4. **광고 단위 4개** 만들기, 형식은 모두 "보상형"
    - `연습 부활` → `ADMOB_REWARDED_PRACTICE_REVIVE`
    - `오늘의 초성 부활` → `ADMOB_REWARDED_DAILY_REVIVE`
    - `놓친 단어 더 보기` → `ADMOB_REWARDED_MISSED_WORDS`
+   - `연속 보호권` → `ADMOB_REWARDED_STREAK_SHIELD` (1.1부터)
    - 보상 수량과 항목은 아무 값이나 괜찮다 (앱은 "끝까지 봤는지"만 쓴다)
 5. **배포 국가를 대한민국만으로 시작하면** 유럽 동의(GDPR) 메시지는 필요 없다. 나중에 해외로 넓히면 AdMob의 "개인정보 보호 및 메시지"에서 동의 메시지를 만들면 앱이 알아서 띄운다 (코드에 이미 들어 있음)
 6. **app-ads.txt** (출시 후): AdMob이 안내하는 한 줄을 개발자 웹사이트 **최상위 주소**에 올려야 광고 수익이 제대로 잡힌다. 지금 웹사이트(`caayde.github.io/app-policies/`)는 하위 경로라 안 되고, GitHub에 `caayde.github.io`라는 이름의 저장소를 만들어 `app-ads.txt`를 올리면 된다. 스토어 등록정보의 웹사이트도 `https://caayde.github.io`로 맞춘다
@@ -101,7 +103,8 @@ py -3 tools/verify_release.py
 ## 앱 동작 규칙 (테스터 안내용)
 
 **광고**
-- 광고는 보여줄 가능성이 높을 때만 미리 불러온다: 마지막 목숨일 때, 놓친 단어가 더 있을 때
+- 광고는 보여줄 가능성이 높을 때만 미리 불러온다: 마지막 목숨일 때, 놓친 단어가 더 있을 때. 연속 보호권 광고는 미리 불러오지 않고 누를 때 불러온다
+- 연속 보호권 충전은 하루 1개, 최대 2개까지. 이미 끊긴 연속 기록은 되살리지 않는다
 - 부활은 한 판에 한 번, 목숨 1개. 연습은 30초를 더 주고, 오늘의 초성은 시간을 더하지 않는다 (일부러 목숨을 잃고 부활하는 쪽이 랭킹에서 유리해지지 않게). 오늘의 초성은 남은 시간이 10초 이상일 때만 권한다
 - 광고를 못 불러오면 보상 없이 "광고를 불러오지 못했어요" 안내. 부활은 다시 시도하거나 그만둘 수 있다
 - 중간에 닫으면 보상 없음
