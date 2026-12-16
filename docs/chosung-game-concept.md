@@ -545,6 +545,12 @@ String toChoseong(String text) => text.runes.map((r) {
 - 2026-12-15: Play 게임즈 서비스 게시(표시 이름 초성퀴즈, 아이콘과 그래픽 이미지 등록). 웹사이트 https://caayde.github.io 입력
 - 남은 것: 버전 6 프로덕션 업로드 확인, app-ads.txt 게시 완료(2026-12-15, 공개 저장소 CAAYDE/caayde.github.io), AdMob에서 스토어 등록정보 연결
 
+### 2026-12-16 — AdMob 앱 교체와 버전 7
+- 문제: 스토어 연결 중 AdMob에 앱이 하나 더 생김(앱 ID 끝자리 6713). 스토어 항목이 새 앱에 묶여 기존 앱(끝자리 8182)에는 연결할 수 없고 광고 게재가 제한됨
+- 결정: 새 앱을 사용. 보상형 광고 단위 3개(practice_revive, daily_revive, missed_words)를 새로 만들고 key.properties와 env/release.json 교체
+- 버전 1.0.0+7 빌드. AAB 안의 앱 ID와 광고 단위 3개가 새 값인 것 확인, verify_release 통과, 테스트 42개 통과. 파일 `chosungquiz-1.0.0-7-release.aab`
+- 남은 것: 버전 7 프로덕션 업로드, AdMob 앱 검토 통과, 사용자가 버전 7로 넘어간 뒤 기존 AdMob 앱 숨기기
+
 ---
 
 ## 11. 다음 버전 아이디어 (기록만, 아직 결정 아님)
