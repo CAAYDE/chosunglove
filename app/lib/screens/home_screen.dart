@@ -108,12 +108,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   void _playPractice() {
-    _go(
-      GameScreen(
-        mode: GameMode.practice,
-        chosung: services.schedule.pickPractice(gameDate: DailySchedule.gameDate()),
-      ),
-    );
+    _go(GameScreen(mode: GameMode.practice, chosung: services.nextPracticeChosung()));
   }
 
   @override

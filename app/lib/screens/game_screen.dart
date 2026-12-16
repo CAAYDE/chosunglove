@@ -99,6 +99,7 @@ class _GameScreenState extends State<GameScreen> {
     if (_isDaily) await services.records.startDaily(widget.gameDate!, widget.chosung);
     // 기록을 저장하는 사이 화면을 나갔으면 (카운트다운 중에는 뒤로가기가 허용됨) 시작하지 않는다
     if (!mounted) return;
+    if (!_isDaily) services.practiceDeck.markPlayed(widget.chosung);
     _game!.start();
     _focusAfterBuild();
   }

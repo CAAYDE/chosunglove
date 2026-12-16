@@ -136,8 +136,7 @@ class _ResultScreenState extends State<ResultScreen> {
   );
 
   void _playAgain() {
-    // 오늘의 초성과 방금 한 초성은 빼고 고른다
-    final next = services.schedule.pickPractice(gameDate: DailySchedule.gameDate(), alsoExclude: widget.chosung);
+    final next = services.nextPracticeChosung();
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(
         builder: (_) => GameScreen(mode: GameMode.practice, chosung: next),

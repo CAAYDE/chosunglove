@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:math';
 
 import 'package:chosung_game/game/daily_schedule.dart';
 import 'package:chosung_game/game/game_controller.dart';
@@ -30,15 +29,6 @@ void main() {
 
   group('DailySchedule (UTC-7 = 한국 오후 4시 교체)', () {
     final s = DailySchedule(epoch: DateTime.utc(2026, 12, 13), list: ['ㄱㅅ', 'ㅂㄷ', 'ㅅㄹ']);
-
-    test('연습 초성은 오늘의 초성과 방금 한 초성을 빼고 고른다', () {
-      final day = DateTime.utc(2026, 12, 13); // 오늘의 초성 = ㄱㅅ
-      for (var seed = 0; seed < 50; seed++) {
-        final pick = s.pickPractice(gameDate: day, random: Random(seed));
-        expect(pick, isNot('ㄱㅅ'));
-        expect(s.pickPractice(gameDate: day, alsoExclude: 'ㅂㄷ', random: Random(seed)), 'ㅅㄹ');
-      }
-    });
 
     test('한국 시간 오후 3시 59분까지는 전날 초성', () {
       final kst1559 = DateTime.utc(2026, 12, 14, 6, 59); // KST 12/14 15:59

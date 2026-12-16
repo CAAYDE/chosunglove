@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:math';
 
 import 'package:flutter/services.dart';
 
@@ -55,15 +54,5 @@ class DailySchedule {
   String chosungFor(DateTime gameDate) {
     final n = list.length;
     return list[((_dayIndex(gameDate) % n) + n) % n];
-  }
-
-  /// 연습 모드 초성을 무작위로 고른다. **오늘의 초성은 빼고** 고른다:
-  /// 연습으로 오늘 초성의 놓친 단어를 미리 보고 오늘의 초성에 도전하면 랭킹이 불공정해진다.
-  /// [alsoExclude]도 뺀다 (방금 한 초성을 연달아 내지 않게).
-  String pickPractice({required DateTime gameDate, String? alsoExclude, Random? random}) {
-    final today = chosungFor(gameDate);
-    final pool = list.where((c) => c != today && c != alsoExclude).toList();
-    if (pool.isEmpty) return today; // 일정표가 한두 개뿐인 경우의 안전장치
-    return pool[(random ?? Random()).nextInt(pool.length)];
   }
 }

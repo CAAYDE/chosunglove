@@ -17,6 +17,7 @@ import 'package:chosung_game/core/settings/app_settings.dart';
 import 'package:chosung_game/core/theme/app_theme.dart';
 import 'package:chosung_game/game/daily_schedule.dart';
 import 'package:chosung_game/game/daily_score_submitter.dart';
+import 'package:chosung_game/game/practice_deck.dart';
 import 'package:chosung_game/game/records.dart';
 import 'package:chosung_game/game/word_dictionary.dart';
 import 'package:chosung_game/screens/game_screen.dart';
@@ -43,9 +44,11 @@ Future<AppServices> _services({Map<String, Object> prefs = const {}}) async {
   final p = await SharedPreferences.getInstance();
   final settings = AppSettings(p);
   final records = Records(p);
+  final schedule = DailySchedule.parse(File('assets/data/schedule.json').readAsStringSync());
   return AppServices(
     dictionary: WordDictionary.parse(File('assets/data/dict.json').readAsStringSync()),
-    schedule: DailySchedule.parse(File('assets/data/schedule.json').readAsStringSync()),
+    schedule: schedule,
+    practiceDeck: PracticeDeck(p, schedule.list),
     records: records,
     settings: settings,
     fx: Fx(settings, loadSounds: false),

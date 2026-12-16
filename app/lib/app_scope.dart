@@ -15,6 +15,7 @@ import 'core/review/review_prompter.dart';
 import 'core/settings/app_settings.dart';
 import 'game/daily_schedule.dart';
 import 'game/daily_score_submitter.dart';
+import 'game/practice_deck.dart';
 import 'game/records.dart';
 import 'game/word_dictionary.dart';
 
@@ -23,6 +24,7 @@ class AppServices {
   AppServices({
     required this.dictionary,
     required this.schedule,
+    required this.practiceDeck,
     required this.records,
     required this.settings,
     required this.fx,
@@ -34,6 +36,7 @@ class AppServices {
 
   final WordDictionary dictionary;
   final DailySchedule schedule;
+  final PracticeDeck practiceDeck;
   final Records records;
   final AppSettings settings;
   final Fx fx;
@@ -45,6 +48,7 @@ class AppServices {
   static Future<AppServices> init() async {
     final prefs = await SharedPreferences.getInstance();
     final results = await Future.wait([WordDictionary.load(), DailySchedule.load()]);
+    final schedule = results[1] as DailySchedule;
     final settings = AppSettings(prefs);
     final records = Records(prefs);
 
@@ -73,7 +77,8 @@ class AppServices {
 
     return AppServices(
       dictionary: results[0] as WordDictionary,
-      schedule: results[1] as DailySchedule,
+      schedule: schedule,
+      practiceDeck: PracticeDeck(prefs, schedule.list),
       records: records,
       settings: settings,
       fx: Fx(settings),
@@ -83,6 +88,9 @@ class AppServices {
       dailySubmitter: DailyScoreSubmitter(records: records, leaderboard: leaderboard),
     );
   }
+
+  /// 다음 연습 초성 (오늘의 초성은 나오지 않는다).
+  String nextPracticeChosung() => practiceDeck.next(today: schedule.chosungFor(DailySchedule.gameDate()));
 
   /// 첫 화면이 뜬 뒤에 부르는 백그라운드 준비 (시작 속도에 영향을 주지 않게).
   void startBackground() {
