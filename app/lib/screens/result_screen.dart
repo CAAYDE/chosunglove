@@ -275,14 +275,13 @@ class _ResultScreenState extends State<ResultScreen> {
           if (widget.words.isEmpty)
             const Text('이번엔 하나도 못 찾았어요', style: TextStyle(color: Palette.inkSoft))
           else
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
+            WordChipGrid(
+              chips: [
                 for (final w in widget.words)
                   WordChip(
                     word: w,
                     style: services.dictionary.isCommon(widget.chosung, w) ? WordChipStyle.found : WordChipStyle.rare,
+                    fill: true,
                   ),
               ],
             ),
@@ -290,10 +289,8 @@ class _ResultScreenState extends State<ResultScreen> {
             const SizedBox(height: 32),
             const _SectionTitle('놓친 단어'),
             const SizedBox(height: 10),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [for (final w in visibleMissed) WordChip(word: w, style: WordChipStyle.missed)],
+            WordChipGrid(
+              chips: [for (final w in visibleMissed) WordChip(word: w, style: WordChipStyle.missed, fill: true)],
             ),
             if (hasMoreMissed) ...[
               const SizedBox(height: 12),
