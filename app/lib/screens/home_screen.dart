@@ -96,6 +96,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       mode: GameMode.daily,
       chosung: chosung,
       words: record.words,
+      score: record.score,
+      rejected: record.rejected,
       endReason: EndReason.timeUp,
       puzzleNumber: number,
       gameDate: _gameDate,
@@ -179,7 +181,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: _StatTile(label: '연습 최고', value: '${records.practiceBest}개'),
+                    child: _StatTile(label: '연습 최고', value: '${records.practiceBest}점'),
                   ),
                 ],
               ),
@@ -279,7 +281,7 @@ class _TodayCard extends StatelessWidget {
               style: TextStyle(fontSize: 15, height: 1.5, color: Palette.inkSoft),
             )
           else
-            Text('오늘 기록 $score개', style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900)),
+            Text('오늘 기록 $score점', style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900)),
           if (played) ...[
             const SizedBox(height: 4),
             const Row(

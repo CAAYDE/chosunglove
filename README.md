@@ -43,4 +43,4 @@ cd .. && py -3 tools/verify_release.py --allow-test-ads
 
 ## 사전 데이터
 
-표준국어대사전과 한국어기초사전(국립국어원)을 가공해 `app/assets/data/dict.json`을 만듭니다. 라이선스와 출처 표기는 앱의 라이선스 화면과 [`tools/build_dict.py`](tools/build_dict.py)를 참고하세요. 원본 파일은 용량 때문에 저장소에 넣지 않습니다.
+표준국어대사전, 우리말샘, 한국어기초사전(국립국어원)을 가공해 `app/assets/data/dict.json`(단어 판정)과 `meanings/`(뜻풀이, 초성마다 파일 하나)를 만듭니다. 순서는 [`extract_nikl.py`](tools/extract_nikl.py) → [`build_dict.py`](tools/build_dict.py) → [`build_meanings.py`](tools/build_meanings.py)입니다. 라이선스와 출처 표기는 앱의 라이선스 화면과 [`tools/build_dict.py`](tools/build_dict.py)를 참고하세요. 원본 파일은 용량 때문에 저장소에 넣지 않습니다.

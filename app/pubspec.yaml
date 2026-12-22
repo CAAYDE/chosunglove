@@ -72,6 +72,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/data/
+    - assets/data/meanings/
     - assets/sounds/
     - assets/fonts/Pretendard-OFL.txt
 

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:chosung_game/game/daily_schedule.dart';
 import 'package:chosung_game/game/game_controller.dart';
 import 'package:chosung_game/game/hangul.dart';
+import 'package:chosung_game/game/records.dart';
 import 'package:chosung_game/game/word_dictionary.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -70,9 +71,32 @@ void main() {
       expect(dict.missableFor('ㄱㅅ').contains('감사'), isTrue);
     });
 
+    test('희귀 단어는 2점, 흔한 단어와 쉬운 말의 어근, 요즘 말은 1점', () {
+      expect(dict.pointsFor('ㄱㅅ', '감사'), 1);
+      expect(dict.pointsFor('ㅅㅈ', '사정'), 1, reason: '숨김 단어');
+      for (final (c, w) in [('ㅍㅂ', '풍부'), ('ㅇㅁ', '예민'), ('ㅅㅈ', '솔직'), ('ㅇㅍ', '악플'), ('ㅇㅆ', '인싸'), ('ㅆㄴ', '썸남')]) {
+        expect(dict.pointsFor(c, w), 1, reason: w);
+        expect(dict.missableFor(c).contains(w), isFalse, reason: w);
+      }
+      expect(dict.pointsFor('ㄱㅅ', '각사'), 2);
+
+      final g = GameController(chosung: 'ㄱㅅ', dictionary: dict)..start();
+      g.submit('감사');
+      expect(g.score, 1);
+      g.submit('각사');
+      expect(g.score, 3);
+      g.submit('각사');
+      expect(g.score, 3, reason: '같은 단어는 한 번만');
+      expect(g.found.length, 2);
+      g.dispose();
+
+      final saved = DailyRecord.fromJson(DailyRecord(chosung: 'ㄱㅅ', words: ['감사', '각사'], score: 3).toJson());
+      expect(saved.score, 3);
+    });
+
     test('일정표의 모든 초성은 흔한 단어 30개 이상', () {
       for (final c in schedule.list) {
-        expect(dict.commonFor(c).length, greaterThanOrEqualTo(30), reason: c);
+        expect(dict.missableFor(c).length, greaterThanOrEqualTo(30), reason: c);
       }
     });
   });

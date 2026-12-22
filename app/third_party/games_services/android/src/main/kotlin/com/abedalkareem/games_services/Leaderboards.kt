@@ -4,7 +4,6 @@ import android.app.Activity
 import android.content.Intent
 import com.abedalkareem.games_services.models.LeaderboardScoreData
 import com.abedalkareem.games_services.models.PlayerData
-import com.abedalkareem.games_services.util.AppImageLoader
 import com.abedalkareem.games_services.util.PluginError
 import com.abedalkareem.games_services.util.errorCode
 import com.abedalkareem.games_services.util.errorMessage
@@ -27,7 +26,6 @@ class Leaderboards(private var activityPluginBinding: ActivityPluginBinding) :
   PluginRegistry.ActivityResultListener {
 
   //region Variables
-  private val imageLoader = AppImageLoader()
   private val leaderboardsClient: LeaderboardsClient
     get() {
       return PlayGames.getLeaderboardsClient(activityPluginBinding.activity)
@@ -112,8 +110,7 @@ class Leaderboards(private var activityPluginBinding: ActivityPluginBinding) :
         CoroutineScope(Dispatchers.Main + handler).launch {
           val scores = mutableListOf<LeaderboardScoreData>()
           for (item in data.scores) {
-            val scoreHolderIconImage =
-              item.scoreHolderIconImageUri.let { imageLoader.loadImageFromUri(activity, it) }
+            // [초성퀴즈 패치] 프로필 이미지는 쓰지 않아서 받지 않는다 (PATCHES.md 2번)
             scores.add(
               LeaderboardScoreData(
                 item.rank,
@@ -121,9 +118,9 @@ class Leaderboards(private var activityPluginBinding: ActivityPluginBinding) :
                 item.rawScore,
                 item.timestampMillis,
                 PlayerData(
-                  item.scoreHolderDisplayName,
+                  item.scoreHolderDisplayName ?: "",
                   item.scoreHolder?.playerId,
-                  scoreHolderIconImage
+                  null
                 ),
                 item.scoreTag
               )
@@ -228,18 +225,16 @@ class Leaderboards(private var activityPluginBinding: ActivityPluginBinding) :
         }
 
         CoroutineScope(Dispatchers.Main + handler).launch {
-          val scoreHolderIconImage =
-            data.scoreHolderIconImageUri.let { imageLoader.loadImageFromUri(activity, it) }
-
+          // [초성퀴즈 패치] 프로필 이미지는 쓰지 않아서 받지 않는다 (PATCHES.md 2번)
           val score = LeaderboardScoreData(
             data.rank,
             data.displayScore,
             data.rawScore,
             data.timestampMillis,
             PlayerData(
-              data.scoreHolderDisplayName,
+              data.scoreHolderDisplayName ?: "",
               data.scoreHolder?.playerId,
-              scoreHolderIconImage
+              null
             ),
             data.scoreTag
           )

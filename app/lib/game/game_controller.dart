@@ -11,7 +11,7 @@ enum GamePhase { ready, playing, over }
 enum EndReason { timeUp, outOfLives, quit }
 
 enum SubmitOutcome {
-  /// 정답. 점수 +1
+  /// 정답. 흔한 단어 +1점, 희귀 단어 +2점
   correct,
 
   /// 2글자 한글이 아님. 벌칙 없음
@@ -37,7 +37,7 @@ class GameController extends ChangeNotifier {
     required this.dictionary,
     this.duration = const Duration(seconds: 60),
     this.maxLives = 3,
-    this.onWordsChanged,
+    this.onRecordChanged,
   }) : lives = maxLives;
 
   final String chosung;
@@ -45,8 +45,8 @@ class GameController extends ChangeNotifier {
   final Duration duration;
   final int maxLives;
 
-  /// 정답이 추가될 때마다 호출 (오늘의 초성은 중간 종료 대비로 바로 저장).
-  final void Function(List<String> words)? onWordsChanged;
+  /// 정답이나 없는 단어가 추가될 때마다 호출 (오늘의 초성은 중간 종료 대비로 바로 저장).
+  final void Function(List<String> found, List<String> rejected)? onRecordChanged;
 
   static const int wordLength = 2;
 
@@ -55,12 +55,15 @@ class GameController extends ChangeNotifier {
   int lives;
   final List<String> found = [];
 
+  /// 사전에 없다고 나온 단어 (겹치면 한 번만). 결과 화면에서 보여주고 제보받는다.
+  final List<String> rejected = [];
+
   // clock 패키지의 스톱워치: 앱에서는 실제 시계, 테스트에서는 빨리 감을 수 있는 가짜 시계를 따른다
   final Stopwatch _stopwatch = clock.stopwatch();
   Duration _bonusTime = Duration.zero;
   Timer? _ticker;
 
-  int get score => found.length;
+  int get score => dictionary.scoreOf(chosung, found);
 
   Duration get remaining {
     final left = duration + _bonusTime - _stopwatch.elapsed;
@@ -96,6 +99,10 @@ class GameController extends ChangeNotifier {
     if (found.contains(word)) return SubmitOutcome.duplicate;
 
     if (!dictionary.isValid(chosung, word)) {
+      if (!rejected.contains(word)) {
+        rejected.add(word);
+        _notifyRecord();
+      }
       lives--;
       if (lives <= 0) {
         lives = 0;
@@ -107,10 +114,12 @@ class GameController extends ChangeNotifier {
     }
 
     found.add(word);
-    onWordsChanged?.call(List.unmodifiable(found));
+    _notifyRecord();
     notifyListeners();
     return SubmitOutcome.correct;
   }
+
+  void _notifyRecord() => onRecordChanged?.call(List.unmodifiable(found), List.unmodifiable(rejected));
 
   /// 부활 (보상형 광고 보상). 목숨 1개를 채우고 남은 시간에 [extraTime]을 더해 이어서 진행.
   /// 목숨이 다 떨어져 끝났을 때만 동작한다 (시간 종료, 중간 종료는 부활 불가).

@@ -16,6 +16,7 @@ Future<void> showShareSheet(
   BuildContext context, {
   required bool daily,
   required String chosung,
+  required int score,
   required List<bool> rareFlags,
   Future<MyRank?>? rank,
 }) {
@@ -24,15 +25,22 @@ Future<void> showShareSheet(
     isScrollControlled: true,
     backgroundColor: Palette.card,
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-    builder: (_) => _ShareSheet(daily: daily, chosung: chosung, rareFlags: rareFlags, rank: rank),
+    builder: (_) => _ShareSheet(daily: daily, chosung: chosung, score: score, rareFlags: rareFlags, rank: rank),
   );
 }
 
 class _ShareSheet extends StatefulWidget {
-  const _ShareSheet({required this.daily, required this.chosung, required this.rareFlags, this.rank});
+  const _ShareSheet({
+    required this.daily,
+    required this.chosung,
+    required this.score,
+    required this.rareFlags,
+    this.rank,
+  });
 
   final bool daily;
   final String chosung;
+  final int score;
   final List<bool> rareFlags;
   final Future<MyRank?>? rank;
 
@@ -100,6 +108,7 @@ class _ShareSheetState extends State<_ShareSheet> {
                   child: ShareCard(
                     daily: widget.daily,
                     chosung: widget.chosung,
+                    score: widget.score,
                     rareFlags: widget.rareFlags,
                     rank: snapshot.data?.rank,
                   ),

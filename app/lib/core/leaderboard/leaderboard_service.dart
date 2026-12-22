@@ -12,6 +12,26 @@ class MyRank {
   final int score;
 }
 
+/// 랭킹 화면의 한 줄.
+class RankEntry {
+  const RankEntry({required this.rank, required this.name, required this.score, this.isMe = false});
+
+  final int rank;
+  final String name;
+  final int score;
+  final bool isMe;
+}
+
+/// 오늘의 랭킹: 상위권과 나.
+class DailyRanking {
+  const DailyRanking({required this.top, this.me});
+
+  final List<RankEntry> top;
+
+  /// 내 순위. 오늘 점수가 없거나 프로필이 비공개면 null.
+  final RankEntry? me;
+}
+
 /// 랭킹(리더보드) 관문. 다음 앱에서도 재사용.
 ///
 /// 앱 코드는 이 인터페이스만 안다. 실제 구현은 Play 게임즈 서비스, 설정이 없는 환경은 [NoLeaderboardService].
@@ -37,6 +57,9 @@ abstract class LeaderboardService {
 
   /// 내 오늘 순위. 점수가 없거나 로그인이 안 돼 있으면 null.
   Future<MyRank?> loadMyDailyRank();
+
+  /// 앱 안의 랭킹 화면에 그릴 오늘의 상위권과 내 순위. 불러오지 못하면 null (기록이 없으면 빈 목록).
+  Future<DailyRanking?> loadDailyRanking();
 }
 
 /// 랭킹을 쓰지 않는 환경(테스트, 웹 미리보기, ID 미설정)용.
@@ -63,6 +86,9 @@ class NoLeaderboardService implements LeaderboardService {
 
   @override
   Future<MyRank?> loadMyDailyRank() async => null;
+
+  @override
+  Future<DailyRanking?> loadDailyRanking() async => null;
 }
 
 /// Play 게임즈 서비스 리더보드 구현.
@@ -198,6 +224,54 @@ class PlayGamesLeaderboardService implements LeaderboardService {
 
   @override
   Future<MyRank?> loadMyDailyRank() async {
+    final mine = await _loadMine();
+    return mine == null ? null : MyRank(rank: mine.rank, score: mine.rawScore);
+  }
+
+  /// 상위권은 Play 게임즈가 한 번에 주는 최대 25명까지.
+  @override
+  Future<DailyRanking?> loadDailyRanking() async {
+    if (!enabled) return null;
+    final mineFuture = _loadMine();
+    try {
+      final top = await Leaderboards.loadLeaderboardScores(
+        androidLeaderboardID: leaderboardId,
+        scope: PlayerScope.global,
+        timeScope: TimeScope.today,
+        forceRefresh: true,
+        maxResults: 25,
+      ).timeout(_loadTimeout);
+      if (top == null) return null;
+      return buildDailyRanking(top, await mineFuture);
+    } catch (e) {
+      _log('랭킹 목록 불러오기 실패: $e');
+      return null;
+    }
+  }
+
+  /// 목록에서 나를 찾아 표시한다. 테스트에서도 쓰기 위해 공개.
+  static DailyRanking buildDailyRanking(List<LeaderboardScoreData> top, LeaderboardScoreData? mine) {
+    // 상대가 아니라 내 정보라도 ID가 비어 올 수 있어서, 그때는 순위와 이름과 점수로 맞춰 본다
+    bool isMe(LeaderboardScoreData s) {
+      if (mine == null) return false;
+      final (a, b) = (s.scoreHolder.playerID, mine.scoreHolder.playerID);
+      if (a != null && b != null) return a == b;
+      return s.rank == mine.rank &&
+          s.rawScore == mine.rawScore &&
+          s.scoreHolder.displayName == mine.scoreHolder.displayName;
+    }
+
+    RankEntry entry(LeaderboardScoreData s, {required bool me}) =>
+        RankEntry(rank: s.rank, name: s.scoreHolder.displayName, score: s.rawScore, isMe: me);
+
+    return DailyRanking(
+      top: [for (final s in top) entry(s, me: isMe(s))],
+      me: mine == null ? null : entry(mine, me: true),
+    );
+  }
+
+  /// 내 오늘 기록. 없거나 불러오지 못하면 null.
+  Future<LeaderboardScoreData?> _loadMine() async {
     if (!enabled) return null;
     try {
       final data = await Leaderboards.getPlayerScoreObject(
@@ -206,7 +280,7 @@ class PlayGamesLeaderboardService implements LeaderboardService {
         timeScope: TimeScope.today,
       ).timeout(_loadTimeout);
       if (data == null || data.rank <= 0) return null;
-      return MyRank(rank: data.rank, score: data.rawScore);
+      return data;
     } catch (e) {
       _log('순위 불러오기 실패: $e');
       return null;

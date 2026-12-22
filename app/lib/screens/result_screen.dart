@@ -6,6 +6,7 @@ import '../app_scope.dart';
 import '../config.dart';
 import '../core/ads/ad_gate.dart';
 import '../core/ads/rewarded_flow.dart';
+import '../core/contact/contact_mail.dart';
 import '../core/leaderboard/leaderboard_service.dart';
 import '../core/theme/app_theme.dart';
 import '../game/daily_schedule.dart';
@@ -16,6 +17,7 @@ import '../widgets/word_chip.dart';
 import 'game_screen.dart';
 import 'ranking_flow.dart';
 import 'share_sheet.dart';
+import 'word_meaning_sheet.dart';
 
 class ResultScreen extends StatefulWidget {
   const ResultScreen({
@@ -23,7 +25,9 @@ class ResultScreen extends StatefulWidget {
     required this.mode,
     required this.chosung,
     required this.words,
+    required this.score,
     required this.endReason,
+    this.rejected = const [],
     this.puzzleNumber,
     this.gameDate,
     this.newPracticeBest = false,
@@ -33,7 +37,13 @@ class ResultScreen extends StatefulWidget {
   final GameMode mode;
   final String chosung;
   final List<String> words;
+
+  /// 점수. 희귀 단어가 2점이라 단어 수와 다르다.
+  final int score;
   final EndReason endReason;
+
+  /// 이번 판에 사전에 없다고 나온 단어.
+  final List<String> rejected;
   final int? puzzleNumber;
   final DateTime? gameDate;
   final bool newPracticeBest;
@@ -101,7 +111,7 @@ class _ResultScreenState extends State<ResultScreen> {
   /// 오늘의 초성이면 점수를 랭킹에 올리고 내 순위를 가져온다.
   Future<MyRank?> _submitAndLoadRank() async {
     final date = widget.gameDate;
-    final score = widget.words.length;
+    final score = widget.score;
     if (widget.justFinished && date != null) {
       await services.dailySubmitter.submit(date, score: score, signInIfNeeded: true);
       if (mounted) _askSoon(signInShown: services.dailySubmitter.lastSubmitShowedSignIn);
@@ -133,10 +143,32 @@ class _ResultScreenState extends State<ResultScreen> {
     });
   }
 
+  void _showMeaning(String word) {
+    services.fx.tap();
+    showWordMeaning(context, services.meanings, chosung: widget.chosung, word: word);
+  }
+
+  /// 있는 단어인데 없다고 나왔을 때. 무엇을 보내는지 보이도록 메일 앱에 채워 주기만 한다.
+  void _reportRejected() {
+    services.fx.tap();
+    openContactMail(
+      context,
+      email: AppConfig.contactEmail,
+      appName: AppConfig.appName,
+      topic: '단어 제보',
+      message:
+          '사전에 없다고 나왔지만 실제로 있는 단어예요.\n'
+          '아닌 단어는 지우고 보내 주세요.\n\n'
+          '초성: ${widget.chosung}\n'
+          '단어: ${widget.rejected.join(', ')}',
+    );
+  }
+
   void _share() => showShareSheet(
     context,
     daily: _isDaily,
     chosung: widget.chosung,
+    score: widget.score,
     rareFlags: [for (final w in widget.words) !services.dictionary.isCommon(widget.chosung, w)],
     rank: _rank,
   );
@@ -163,7 +195,7 @@ class _ResultScreenState extends State<ResultScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final score = widget.words.length;
+    final score = widget.score;
     // 섞어 둔 목록의 앞쪽부터 보여주므로 펼쳐도 처음 5개는 그대로 유지된다
     final visibleMissed = _missed
         .take(_showAllMissed ? AppConfig.unlockedMissedWords : AppConfig.freeMissedWords)
@@ -224,7 +256,7 @@ class _ResultScreenState extends State<ResultScreen> {
               duration: Duration(milliseconds: 400 + score * 30),
               curve: Curves.easeOutCubic,
               builder: (context, v, _) =>
-                  Text('$v개', style: const TextStyle(fontSize: 64, fontWeight: FontWeight.w900, height: 1.1)),
+                  Text('$v점', style: const TextStyle(fontSize: 64, fontWeight: FontWeight.w900, height: 1.1)),
             ),
           ),
           if (_rank != null)
@@ -244,11 +276,11 @@ class _ResultScreenState extends State<ResultScreen> {
                 );
               },
             ),
-          if (_rareCount > 0) ...[
+          if (widget.words.isNotEmpty) ...[
             const SizedBox(height: 4),
             Center(
               child: Text(
-                '희귀 단어 $_rareCount개',
+                '단어 ${widget.words.length}개${_rareCount > 0 ? ', 희귀 단어 $_rareCount개' : ''}',
                 style: const TextStyle(color: Palette.inkSoft, fontSize: 16, fontWeight: FontWeight.w600, height: 1.5),
               ),
             ),
@@ -271,6 +303,7 @@ class _ResultScreenState extends State<ResultScreen> {
           ],
           const SizedBox(height: 32),
           const _SectionTitle('내가 찾은 단어'),
+          if (widget.words.isNotEmpty) const _MeaningHint(),
           const SizedBox(height: 10),
           if (widget.words.isEmpty)
             const Text('이번엔 하나도 못 찾았어요', style: TextStyle(color: Palette.inkSoft))
@@ -282,15 +315,35 @@ class _ResultScreenState extends State<ResultScreen> {
                     word: w,
                     style: services.dictionary.isCommon(widget.chosung, w) ? WordChipStyle.found : WordChipStyle.rare,
                     fill: true,
+                    onTap: () => _showMeaning(w),
                   ),
               ],
             ),
+          if (widget.rejected.isNotEmpty) ...[
+            const SizedBox(height: 32),
+            const _SectionTitle('사전에 없던 단어'),
+            const SizedBox(height: 10),
+            WordChipGrid(
+              chips: [
+                for (final w in widget.rejected)
+                  WordChip(word: w, style: WordChipStyle.missed, fill: true, onTap: () => _showMeaning(w)),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Center(
+              child: TextButton(onPressed: _reportRejected, child: const Text('있는 단어라면 알려 주세요')),
+            ),
+          ],
           if (_missed.isNotEmpty) ...[
             const SizedBox(height: 32),
             const _SectionTitle('놓친 단어'),
+            if (widget.words.isEmpty) const _MeaningHint(),
             const SizedBox(height: 10),
             WordChipGrid(
-              chips: [for (final w in visibleMissed) WordChip(word: w, style: WordChipStyle.missed, fill: true)],
+              chips: [
+                for (final w in visibleMissed)
+                  WordChip(word: w, style: WordChipStyle.missed, fill: true, onTap: () => _showMeaning(w)),
+              ],
             ),
             if (hasMoreMissed) ...[
               const SizedBox(height: 12),
@@ -319,6 +372,16 @@ class _ResultScreenState extends State<ResultScreen> {
       ),
     );
   }
+}
+
+class _MeaningHint extends StatelessWidget {
+  const _MeaningHint();
+
+  @override
+  Widget build(BuildContext context) => const Padding(
+    padding: EdgeInsets.only(top: 2),
+    child: Text('단어를 누르면 뜻을 볼 수 있어요', style: TextStyle(fontSize: 13, height: 1.5, color: Palette.inkSoft)),
+  );
 }
 
 class _SectionTitle extends StatelessWidget {

@@ -13,6 +13,7 @@ import 'package:chosung_game/game/daily_score_submitter.dart';
 import 'package:chosung_game/game/practice_deck.dart';
 import 'package:chosung_game/game/records.dart';
 import 'package:chosung_game/game/word_dictionary.dart';
+import 'package:chosung_game/game/word_meanings.dart';
 import 'package:chosung_game/screens/game_screen.dart';
 import 'package:chosung_game/screens/home_screen.dart';
 import 'package:flutter/material.dart';
@@ -30,6 +31,7 @@ void main() {
     final schedule = DailySchedule.parse(File('assets/data/schedule.json').readAsStringSync());
     services = AppServices(
       dictionary: WordDictionary.parse(File('assets/data/dict.json').readAsStringSync()),
+      meanings: WordMeanings.fromMap(const {}),
       schedule: schedule,
       practiceDeck: PracticeDeck(prefs, schedule.list),
       records: records,

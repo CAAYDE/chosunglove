@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../app_scope.dart';
+import 'ranking_screen.dart';
 
 /// 지금 열고 있는 중인지. 랭킹 버튼을 연달아 눌러도 로그인 창이나 랭킹 화면이 겹쳐 뜨지 않게 한다.
 Future<void>? _opening;
@@ -104,9 +105,10 @@ Future<void> _openRankingSteps(
   // 오프라인 등으로 못 올린 오늘 점수가 있으면 먼저 올려서 랭킹에 바로 보이게 한다.
   // 결과 화면이 올리는 중이면 그 결과를 기다린다. 응답이 없어도 랭킹은 열리도록 시간 제한을 둔다.
   await services.dailySubmitter.flush().timeout(const Duration(seconds: 15), onTimeout: () => false);
-  final shown = await leaderboard.showDaily();
   clearLoading();
-  if (!shown) {
-    messenger?.showSnackBar(const SnackBar(content: Text('랭킹을 열지 못했어요. 잠시 후 다시 시도해 주세요')));
-  }
+  if (!context.mounted) return;
+  // 기다리는 사이 다른 화면으로 갔으면 그 위에 열지 않는다
+  if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
+  // 화면이 닫힐 때까지 기다리지 않는다 (_opening을 바로 비워야 한다)
+  unawaited(Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const RankingScreen())));
 }

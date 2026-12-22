@@ -20,11 +20,13 @@ import 'game/daily_score_submitter.dart';
 import 'game/practice_deck.dart';
 import 'game/records.dart';
 import 'game/word_dictionary.dart';
+import 'game/word_meanings.dart';
 
 /// 앱 전역 서비스 묶음.
 class AppServices {
   AppServices({
     required this.dictionary,
+    required this.meanings,
     required this.schedule,
     required this.practiceDeck,
     required this.records,
@@ -38,6 +40,7 @@ class AppServices {
   });
 
   final WordDictionary dictionary;
+  final WordMeanings meanings;
   final DailySchedule schedule;
   final PracticeDeck practiceDeck;
   final Records records;
@@ -81,6 +84,7 @@ class AppServices {
 
     return AppServices(
       dictionary: results[0] as WordDictionary,
+      meanings: WordMeanings(),
       schedule: schedule,
       practiceDeck: PracticeDeck(prefs, schedule.list),
       records: records,

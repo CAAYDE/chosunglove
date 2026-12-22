@@ -57,6 +57,7 @@ class SettingsScreen extends StatelessWidget {
                       context,
                       daily: true,
                       chosung: chosung,
+                      score: record.score,
                       rareFlags: [for (final w in record.words) !services.dictionary.isCommon(chosung, w)],
                       rank: services.leaderboard.enabled ? services.leaderboard.loadMyDailyRank() : null,
                     ),

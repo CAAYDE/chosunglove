@@ -10,10 +10,19 @@ import 'chosung_tiles.dart';
 /// 날짜나 번호는 넣지 않는다: 하루가 오후 4시 기준이라 날짜가 헷갈리고,
 /// 같은 문제인지는 초성 타일이 알려준다.
 class ShareCard extends StatelessWidget {
-  const ShareCard({super.key, required this.daily, required this.chosung, required this.rareFlags, this.rank});
+  const ShareCard({
+    super.key,
+    required this.daily,
+    required this.chosung,
+    required this.score,
+    required this.rareFlags,
+    this.rank,
+  });
 
   final bool daily;
   final String chosung;
+
+  final int score;
 
   /// 찾은 순서대로, 희귀 단어면 true.
   final List<bool> rareFlags;
@@ -32,7 +41,7 @@ class ShareCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final score = rareFlags.length;
+    final words = rareFlags.length;
     final rareCount = rareFlags.where((r) => r).length;
     final squares = rareFlags.take(maxSquares).toList();
     return Container(
@@ -54,20 +63,20 @@ class ShareCard extends StatelessWidget {
           ChosungTiles(chosung: chosung, size: 56),
           const SizedBox(height: 14),
           Text(
-            '$score개',
+            '$score점',
             style: const TextStyle(fontSize: 56, fontWeight: FontWeight.w900, color: Palette.ink, height: 1.15),
           ),
-          if (rareCount > 0 || rank != null) ...[
+          if (words > 0 || rank != null) ...[
             const SizedBox(height: 10),
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (rareCount > 0)
+                if (words > 0)
                   Text(
-                    '희귀 단어 $rareCount개',
+                    rareCount > 0 ? '단어 $words개, 희귀 $rareCount개' : '단어 $words개',
                     style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: Palette.inkSoft),
                   ),
-                if (rareCount > 0 && rank != null) const SizedBox(width: 14),
+                if (words > 0 && rank != null) const SizedBox(width: 14),
                 if (rank != null)
                   Text(
                     '현재 $rank위',

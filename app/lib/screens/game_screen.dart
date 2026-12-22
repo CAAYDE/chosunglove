@@ -74,8 +74,11 @@ class _GameScreenState extends State<GameScreen> {
       dictionary: services.dictionary,
       duration: AppConfig.gameDuration,
       maxLives: AppConfig.maxLives,
-      onWordsChanged: _isDaily
-          ? (words) => services.records.saveDaily(widget.gameDate!, DailyRecord(chosung: widget.chosung, words: words))
+      onRecordChanged: _isDaily
+          ? (found, rejected) => services.records.saveDaily(
+              widget.gameDate!,
+              DailyRecord(chosung: widget.chosung, words: found, rejected: rejected, score: _game!.score),
+            )
           : null,
     );
     game.addListener(_onGameChanged);
@@ -177,6 +180,8 @@ class _GameScreenState extends State<GameScreen> {
           mode: widget.mode,
           chosung: widget.chosung,
           words: List.of(game.found),
+          score: game.score,
+          rejected: List.of(game.rejected),
           endReason: game.endReason!,
           puzzleNumber: widget.puzzleNumber,
           gameDate: widget.gameDate,
@@ -398,7 +403,7 @@ class _StatusBar extends StatelessWidget {
                 ),
               const Spacer(),
               Text(
-                '${game.score}개',
+                '${game.score}점',
                 style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Palette.ink),
               ),
               const SizedBox(width: 16),

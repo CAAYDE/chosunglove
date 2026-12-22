@@ -14,6 +14,7 @@ class WordChip extends StatelessWidget {
     this.style = WordChipStyle.found,
     this.animate = false,
     this.fill = false,
+    this.onTap,
   });
 
   static const double fontSize = 17;
@@ -25,6 +26,8 @@ class WordChip extends StatelessWidget {
   /// 부모가 정한 너비를 채운다 ([WordChipGrid]용). 글자는 가운데.
   final bool fill;
 
+  final VoidCallback? onTap;
+
   @override
   Widget build(BuildContext context) {
     final (bg, fg) = switch (style) {
@@ -32,7 +35,7 @@ class WordChip extends StatelessWidget {
       WordChipStyle.rare => (Palette.accent.withValues(alpha: 0.12), Palette.accent),
       WordChipStyle.missed => (Palette.line.withValues(alpha: 0.6), Palette.inkSoft),
     };
-    final chip = Container(
+    Widget chip = Container(
       padding: EdgeInsets.symmetric(horizontal: fill ? 0 : 14, vertical: 8),
       decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)),
       child: Text(
@@ -43,6 +46,12 @@ class WordChip extends StatelessWidget {
         style: TextStyle(fontSize: fontSize, fontWeight: FontWeight.w700, color: fg),
       ),
     );
+    if (onTap != null) {
+      chip = Semantics(
+        button: true,
+        child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: onTap, child: chip),
+      );
+    }
     if (!animate) return chip;
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0.3, end: 1),

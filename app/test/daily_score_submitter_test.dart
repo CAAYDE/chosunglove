@@ -49,6 +49,9 @@ class FakeLeaderboard implements LeaderboardService {
 
   @override
   Future<MyRank?> loadMyDailyRank() async => null;
+
+  @override
+  Future<DailyRanking?> loadDailyRanking() async => null;
 }
 
 void main() {

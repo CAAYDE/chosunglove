@@ -6,17 +6,27 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'daily_schedule.dart';
 
 class DailyRecord {
-  DailyRecord({required this.chosung, required this.words});
+  DailyRecord({required this.chosung, required this.words, this.rejected = const [], int? score})
+    : score = score ?? words.length;
 
   final String chosung;
   final List<String> words;
 
-  int get score => words.length;
+  /// 사전에 없다고 나온 단어. 1.1까지의 기록에는 없다.
+  final List<String> rejected;
 
-  Map<String, dynamic> toJson() => {'c': chosung, 'w': words};
+  /// 그 판을 할 때의 점수. 단어 하나가 무조건 1점이던 1.1까지의 기록에는 없어서 단어 수로 읽는다
+  /// (다시 계산하면 이미 랭킹에 올라간 점수와 달라진다).
+  final int score;
 
-  static DailyRecord fromJson(Map<String, dynamic> j) =>
-      DailyRecord(chosung: j['c'] as String, words: (j['w'] as List).cast<String>());
+  Map<String, dynamic> toJson() => {'c': chosung, 'w': words, 's': score, if (rejected.isNotEmpty) 'r': rejected};
+
+  static DailyRecord fromJson(Map<String, dynamic> j) => DailyRecord(
+    chosung: j['c'] as String,
+    words: (j['w'] as List).cast<String>(),
+    rejected: ((j['r'] as List?) ?? const []).cast<String>(),
+    score: j['s'] as int?,
+  );
 }
 
 /// 오늘의 초성에 참여하면서 생긴 보호권 변화.
