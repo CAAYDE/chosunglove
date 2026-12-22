@@ -7,6 +7,8 @@ import 'package:chosung_game/core/leaderboard/leaderboard_service.dart';
 import 'package:chosung_game/core/notifications/notification_gate.dart';
 import 'package:chosung_game/core/review/review_prompter.dart';
 import 'package:chosung_game/core/settings/app_settings.dart';
+import 'package:chosung_game/core/update/update_gate.dart';
+import 'package:chosung_game/core/update/update_prompter.dart';
 import 'package:chosung_game/game/daily_reminders.dart';
 import 'package:chosung_game/game/daily_schedule.dart';
 import 'package:chosung_game/game/daily_score_submitter.dart';
@@ -42,6 +44,7 @@ void main() {
       leaderboard: const NoLeaderboardService(),
       dailySubmitter: DailyScoreSubmitter(records: records, leaderboard: const NoLeaderboardService()),
       reminders: DailyReminders(prefs, records: records, gate: const NoNotificationGate()),
+      updates: UpdatePrompter(prefs, gate: const NoUpdateGate()),
     );
   });
 

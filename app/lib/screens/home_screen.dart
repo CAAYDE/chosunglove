@@ -14,6 +14,7 @@ import '../game/game_controller.dart';
 import '../game/records.dart';
 import '../widgets/chosung_tiles.dart';
 import '../widgets/how_to_play_dialog.dart';
+import '../widgets/update_ready_dialog.dart';
 import 'game_screen.dart';
 import 'ranking_flow.dart';
 import 'result_screen.dart';
@@ -31,19 +32,61 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Timer? _clock;
   DateTime _gameDate = DailySchedule.gameDate();
 
+  /// 광고를 보는 중. 이때는 업데이트 안내를 겹쳐 띄우지 않는다.
+  bool _watchingAd = false;
+
+  /// 홈이 맨 위에 보이는지 (게임이나 창에서 돌아온 순간을 알아내려고 기억한다).
+  bool _onTop = false;
+
+  /// 스토어의 업데이트 창이 뜨기를 기다리는 동안 입력을 막는다.
+  Timer? _sheetWait;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _clock = Timer.periodic(const Duration(seconds: 1), (_) => _refresh());
-    // 설치 후 첫 실행이면 게임 방법 안내
-    WidgetsBinding.instance.addPostFrameCallback((_) => _maybeShowHowTo());
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      // 설치 후 첫 실행이면 게임 방법 안내
+      await _maybeShowHowTo();
+      if (mounted) _checkUpdate();
+    });
   }
 
   Future<void> _maybeShowHowTo() async {
     if (!mounted || services.settings.howToSeen) return;
     await services.settings.markHowToSeen();
     if (mounted) await showHowToPlayDialog(context);
+  }
+
+  /// 새 버전 안내. 홈이 맨 위에 보일 때만 띄워 게임이나 다른 창을 방해하지 않는다.
+  void _checkUpdate() {
+    bool canShow() {
+      if (!mounted || _watchingAd || isOpeningRanking) return false;
+      final state = WidgetsBinding.instance.lifecycleState;
+      return (state == null || state == AppLifecycleState.resumed) && (ModalRoute.of(context)?.isCurrent ?? false);
+    }
+
+    unawaited(
+      services.updates.run(
+        canShow: canShow,
+        onStoreSheet: _waitForStoreSheet,
+        askRestart: () => showUpdateReadyDialog(context),
+      ),
+    );
+  }
+
+  /// 창이 뜨기 직전에 "오늘의 초성 도전하기"를 누르면 하루 한 번뿐인 게임 위로 창이 덮인다. 그 틈의 입력을 막는다.
+  /// 앱이 뒤로 가는 신호는 창이 보이기 전에 오므로 그때 풀지 않는다. 창이 닫히거나 3초가 지나면 푼다.
+  void _waitForStoreSheet() {
+    _sheetWait?.cancel();
+    setState(() => _sheetWait = Timer(const Duration(seconds: 3), _endStoreSheetWait));
+  }
+
+  void _endStoreSheetWait() {
+    if (_sheetWait == null) return;
+    _sheetWait!.cancel();
+    setState(() => _sheetWait = null);
   }
 
   /// 안드로이드 뒤로가기: 바로 종료하지 않고 한 번 묻는다.
@@ -63,7 +106,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _refresh();
+    if (state != AppLifecycleState.resumed) return;
+    _endStoreSheetWait();
+    _refresh();
+    _checkUpdate();
   }
 
   /// 오후 4시가 지나면 새 초성으로 자동 전환.
@@ -72,16 +118,22 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final date = DailySchedule.gameDate();
     if (date != _gameDate) unawaited(services.reminders.refresh());
     setState(() => _gameDate = date);
+    // 게임은 결과 화면으로 바뀌며 끝나서 _go의 push가 먼저 끝난다. 홈이 실제로 다시 보이는 순간에 확인한다
+    final onTop = ModalRoute.of(context)?.isCurrent ?? false;
+    if (onTop && !_onTop) _checkUpdate();
+    _onTop = onTop;
   }
 
   @override
   void dispose() {
     _clock?.cancel();
+    _sheetWait?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
   Future<void> _go(Widget screen) async {
+    if (_sheetWait != null) return; // 입력을 막기 전에 이미 누르고 있던 버튼
     services.fx.tap();
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
     _refresh();
@@ -118,7 +170,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     services.fx.tap();
     final date = _gameDate;
     final messenger = ScaffoldMessenger.of(context);
-    final result = await showRewardedAd(context, services.ads, AdPlacements.streakShield);
+    _watchingAd = true;
+    final AdResult result;
+    try {
+      result = await showRewardedAd(context, services.ads, AdPlacements.streakShield);
+    } finally {
+      _watchingAd = false;
+      if (mounted) _checkUpdate(); // 광고를 보는 사이 새 버전을 다 받았으면 여기서 묻는다
+    }
     if (result != AdResult.earned || !await services.records.chargeShield(date)) return;
     unawaited(services.reminders.refresh());
     messenger.showSnackBar(const SnackBar(content: Text('보호권 1개를 받았어요')));
@@ -145,96 +204,99 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _confirmExit();
       },
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text(AppConfig.appName, style: TextStyle(fontWeight: FontWeight.w800)),
-          actions: [
-            IconButton(icon: const Icon(Icons.settings_outlined), onPressed: () => _go(const SettingsScreen())),
-          ],
-        ),
-        // 내용이 화면에 다 들어가면 스크롤되지 않고, 당겨도 늘어나는 효과가 없게
-        body: ScrollConfiguration(
-          behavior: ScrollConfiguration.of(context).copyWith(overscroll: false),
-          child: ListView(
-            physics: const ClampingScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-            children: [
-              GestureDetector(
-                onTap: record == null ? null : () => _openTodayResult(chosung, number, record),
-                onLongPress: kDebugMode ? _debugResetToday : null,
-                child: _TodayCard(
-                  chosung: chosung,
-                  number: number,
-                  score: record?.score,
-                  untilNext: DailySchedule.untilNext(),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: _StatTile(label: '연속 참여', value: '$streak일'),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _StatTile(label: '최장 연속', value: '${records.bestStreak}일'),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _StatTile(label: '연습 최고', value: '${records.practiceBest}점'),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              _ShieldRow(
-                left: records.shieldsLeft(_gameDate),
-                inUse: records.shieldsInUse(_gameDate),
-                streak: streak,
-                onCharge: records.canChargeShield(_gameDate) ? _chargeShield : null,
-              ),
+      child: AbsorbPointer(
+        absorbing: _sheetWait != null,
+        child: Scaffold(
+          appBar: AppBar(
+            title: const Text(AppConfig.appName, style: TextStyle(fontWeight: FontWeight.w800)),
+            actions: [
+              IconButton(icon: const Icon(Icons.settings_outlined), onPressed: () => _go(const SettingsScreen())),
             ],
           ),
-        ),
-        // 주요 버튼은 엄지가 닿는 화면 아래쪽에 고정
-        bottomNavigationBar: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-            // 배치는 항상 같게 두고, 오늘의 초성을 이미 했으면 큰 버튼만 "도전 완료"로 비활성화
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
+          // 내용이 화면에 다 들어가면 스크롤되지 않고, 당겨도 늘어나는 효과가 없게
+          body: ScrollConfiguration(
+            behavior: ScrollConfiguration.of(context).copyWith(overscroll: false),
+            child: ListView(
+              physics: const ClampingScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
               children: [
+                GestureDetector(
+                  onTap: record == null ? null : () => _openTodayResult(chosung, number, record),
+                  onLongPress: kDebugMode ? _debugResetToday : null,
+                  child: _TodayCard(
+                    chosung: chosung,
+                    number: number,
+                    score: record?.score,
+                    untilNext: DailySchedule.untilNext(),
+                  ),
+                ),
+                const SizedBox(height: 12),
                 Row(
                   children: [
                     Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: _playPractice,
-                        icon: const Icon(Icons.shuffle_rounded),
-                        label: const Text('연습 모드'),
-                      ),
+                      child: _StatTile(label: '연속 참여', value: '$streak일'),
                     ),
-                    const SizedBox(width: 10),
-                    // 랭킹은 Play 게임즈 리더보드 ID가 설정된 빌드에서만 켜진다
+                    const SizedBox(width: 12),
                     Expanded(
-                      child: services.leaderboard.enabled
-                          ? OutlinedButton(onPressed: () => openRanking(context, services), child: const Text('랭킹'))
-                          : const OutlinedButton(onPressed: null, child: Text('랭킹 (준비 중)')),
+                      child: _StatTile(label: '최장 연속', value: '${records.bestStreak}일'),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _StatTile(label: '연습 최고', value: '${records.practiceBest}점'),
                     ),
                   ],
                 ),
-                const SizedBox(height: 10),
-                if (played)
-                  FilledButton.icon(
-                    onPressed: null,
-                    style: FilledButton.styleFrom(
-                      disabledBackgroundColor: Palette.line,
-                      disabledForegroundColor: Palette.inkSoft,
-                    ),
-                    icon: const Icon(Icons.check_rounded),
-                    label: const Text('오늘의 초성 도전 완료'),
-                  )
-                else
-                  FilledButton(onPressed: () => _playDaily(chosung, number), child: const Text('오늘의 초성 도전하기')),
+                const SizedBox(height: 12),
+                _ShieldRow(
+                  left: records.shieldsLeft(_gameDate),
+                  inUse: records.shieldsInUse(_gameDate),
+                  streak: streak,
+                  onCharge: records.canChargeShield(_gameDate) ? _chargeShield : null,
+                ),
               ],
+            ),
+          ),
+          // 주요 버튼은 엄지가 닿는 화면 아래쪽에 고정
+          bottomNavigationBar: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+              // 배치는 항상 같게 두고, 오늘의 초성을 이미 했으면 큰 버튼만 "도전 완료"로 비활성화
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: _playPractice,
+                          icon: const Icon(Icons.shuffle_rounded),
+                          label: const Text('연습 모드'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      // 랭킹은 Play 게임즈 리더보드 ID가 설정된 빌드에서만 켜진다
+                      Expanded(
+                        child: services.leaderboard.enabled
+                            ? OutlinedButton(onPressed: () => openRanking(context, services), child: const Text('랭킹'))
+                            : const OutlinedButton(onPressed: null, child: Text('랭킹 (준비 중)')),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  if (played)
+                    FilledButton.icon(
+                      onPressed: null,
+                      style: FilledButton.styleFrom(
+                        disabledBackgroundColor: Palette.line,
+                        disabledForegroundColor: Palette.inkSoft,
+                      ),
+                      icon: const Icon(Icons.check_rounded),
+                      label: const Text('오늘의 초성 도전 완료'),
+                    )
+                  else
+                    FilledButton(onPressed: () => _playDaily(chosung, number), child: const Text('오늘의 초성 도전하기')),
+                ],
+              ),
             ),
           ),
         ),

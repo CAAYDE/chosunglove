@@ -8,6 +8,9 @@ import 'ranking_screen.dart';
 /// 지금 열고 있는 중인지. 랭킹 버튼을 연달아 눌러도 로그인 창이나 랭킹 화면이 겹쳐 뜨지 않게 한다.
 Future<void>? _opening;
 
+/// 랭킹을 여는 중인지 ("다시 시도"로 다시 여는 경우 포함). 이때는 다른 안내 창을 겹쳐 띄우지 않는다.
+bool get isOpeningRanking => _opening != null;
+
 /// "랭킹" 버튼을 눌렀을 때의 흐름: 로그인 확인 → 밀린 오늘 점수 올리기 → 오늘의 랭킹 화면.
 /// 실패하면 이유를 짧게 안내한다. 랭킹이 안 돼도 게임에는 영향이 없다.
 Future<void> openRanking(BuildContext context, AppServices services) => _run(context, services, retry: false);

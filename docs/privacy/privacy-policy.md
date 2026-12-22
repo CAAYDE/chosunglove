@@ -49,6 +49,7 @@ cayde(이하 "개발자")는 Android 앱 「초성퀴즈 - 단어를 맞혀봐!�
 | Google AdMob (Google Mobile Ads SDK) | IP 주소(기기의 대략적인 위치 추정에 사용될 수 있음), 제품 상호작용 정보(앱 실행, 탭, 동영상 조회), 진단 정보(앱과 SDK의 성능 정보), 기기 및 계정 식별자(광고 ID, 앱 세트 ID, 해당하는 경우 기타 식별자) | 광고(맞춤형 광고 포함), 분석, 사기 방지 |
 | Google Play 게임즈 서비스 | Play 게임즈 플레이어 ID, 게이머 닉네임과 프로필 이미지, 리더보드 점수, SDK 진단 정보 | 로그인 확인, 리더보드 기록과 표시 |
 | Google Play 인앱 리뷰 | 이용자가 작성한 평점과 리뷰 (Google Play 계정으로 게시) | 앱 평가 |
+| Google Play 인앱 업데이트 | 기기 정보, 앱 버전, 설치된 모듈 목록 | 새 버전 확인과 설치 |
 
 - 위 정보는 Google이 자체 개인정보처리방침에 따라 독립적으로 수집하고 처리하는 정보입니다. Google AdMob에 대해 Google은 자신이 처리 목적과 방법을 스스로 정하는 독립적인 처리자(독립 컨트롤러)라고 밝히고 있습니다. 개발자는 광고 ID, IP 주소, 기기 정보를 받거나 저장하지 않습니다.
 - 개발자는 Google이 제공하는 통계 보고서(광고 수익, 노출 수, 리더보드 순위)를 볼 수 있으나, 이는 개인을 식별할 수 없는 집계 정보이거나 리더보드처럼 이미 공개된 정보입니다. Google Play에 게시된 리뷰는 다른 이용자와 마찬가지로 개발자도 작성자의 표시 이름과 함께 볼 수 있습니다.
@@ -102,6 +103,8 @@ cayde(이하 "개발자")는 Android 앱 「초성퀴즈 - 단어를 맞혀봐!�
 | Google Play 게임즈 서비스 | Google LLC | Google 개인정보처리방침: https://policies.google.com/privacy?hl=ko |
 | | | Play 게임즈 프로필 관리: https://play.google.com/games/profile |
 | Google Play 인앱 리뷰 | Google LLC | Google Play 서비스 약관: https://play.google.com/about/play-terms/ |
+| Google Play 인앱 업데이트 | Google LLC | Google 개인정보처리방침: https://policies.google.com/privacy?hl=ko |
+| | | Google Play 서비스 약관: https://play.google.com/about/play-terms/ |
 
 ## 6. 개인정보 처리의 위탁과 국외 이전
 
@@ -207,4 +210,4 @@ cayde(이하 "개발자")는 Android 앱 「초성퀴즈 - 단어를 맞혀봐!�
 | 버전 | 시행일 | 내용 |
 |---|---|---|
 | 1.0 | 2026년 12월 1일 | 최초 제정 |
-| 1.1 | 2026년 12월 24일 | 알림 기능 추가에 따른 처리 목적(1항), 기기 안 저장 항목(2-2), Android 권한(10항) 내용 추가. 공유되는 결과의 형식을 텍스트에서 이미지로 바로잡음(2-4). 개발자나 Google이 새로 수집하는 정보는 없음 |
+| 1.1 | 2026년 12월 24일 | 알림 기능 추가에 따른 처리 목적(1항), 기기 안 저장 항목(2-2), Android 권한(10항) 내용 추가. 공유되는 결과의 형식을 텍스트에서 이미지로 바로잡음(2-4). 개발자가 새로 수집하는 정보는 없음. 새 버전 확인을 위해 Google Play가 처리하는 정보를 2-3과 5항에 추가 |
