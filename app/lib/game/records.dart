@@ -38,6 +38,25 @@ class StreakEvent {
   final bool shieldEarned;
 }
 
+/// 잔디 한 칸의 상태. [pending]은 아직 하지 않은 오늘.
+enum StreakDayKind { played, shield, missed, pending }
+
+/// 잔디에 표시할 하루.
+class StreakDay {
+  const StreakDay(this.date, this.kind, {this.chosung = '', this.score = 0});
+
+  final DateTime date;
+  final StreakDayKind kind;
+  final String chosung;
+  final int score;
+
+  /// 색이 진해지는 점수.
+  static const levelFrom = [0, 1, 6, 12];
+
+  /// 색 단계. 참여하지 않은 날은 null.
+  int? get level => kind == StreakDayKind.played ? levelFrom.lastIndexWhere((from) => score >= from) : null;
+}
+
 /// 로컬 기록: 오늘의 초성 결과, 연속 참여(스트릭), 연습 최고 기록.
 class Records {
   Records(this._prefs);
@@ -55,6 +74,7 @@ class Records {
   static const _shieldsKey = 'streak_shields';
   static const _streakEventKey = 'streak_event';
   static const _shieldChargedKey = 'streak_shield_charged';
+  static const _shieldDaysKey = 'streak_shield_days';
 
   /// 연속 보호권: 하루 쉬면 자동으로 1개를 써서 연속 기록을 지킨다.
   /// 처음에 1개 (1.0에서 업데이트한 사람도), [shieldEveryDays]일 연속마다 1개, 최대 [maxShields]개.
@@ -85,7 +105,13 @@ class Records {
   Future<void> markSubmitted(DateTime gameDate) => _prefs.setBool(_submittedKey(gameDate), true);
 
   /// 오래된 날짜별 기록(점수, 제출 표시)을 지운다. 저장 항목이 끝없이 늘지 않게 앱 시작 때 한 번 부른다.
-  Future<void> pruneOldDaily(DateTime today, {int keepDays = 60}) async {
+  /// 잔디에 쓰므로 1년 넘게 남긴다.
+  Future<void> pruneOldDaily(DateTime today, {int keepDays = 400}) async {
+    final oldest = DailySchedule.dateKey(today.subtract(Duration(days: keepDays)));
+    final shields = _prefs.getStringList(_shieldDaysKey);
+    if (shields != null && shields.any((d) => d.compareTo(oldest) < 0)) {
+      await _prefs.setStringList(_shieldDaysKey, shields.where((d) => d.compareTo(oldest) >= 0).toList());
+    }
     for (final key in _prefs.getKeys().toList()) {
       final m = _dateKeyPattern.firstMatch(key);
       if (m == null) continue;
@@ -121,6 +147,10 @@ class Records {
     final used = kept ? missed : 0;
     final earned = streak % shieldEveryDays == 0 && _shields - used < maxShields;
 
+    if (used > 0) {
+      // 마지막 사건을 덮어쓰기 전에 읽어야 1.1에서 쓴 날도 남는다
+      await _prefs.setStringList(_shieldDaysKey, [..._shieldDays, ..._daysBefore(gameDate, used)]);
+    }
     await _prefs.setInt(_shieldsKey, _shields - used + (earned ? 1 : 0));
     await _prefs.setString(_lastDailyKey, DailySchedule.dateKey(gameDate));
     await _prefs.setInt(_streakKey, streak);
@@ -169,6 +199,41 @@ class Records {
     );
     return event.shieldsUsed > 0 || event.shieldEarned ? event : null;
   }
+
+  /// [gameDate] 바로 앞 [count]일의 날짜 키.
+  static List<String> _daysBefore(DateTime gameDate, int count) => [
+    for (var i = count; i >= 1; i--) DailySchedule.dateKey(gameDate.subtract(Duration(days: i))),
+  ];
+
+  /// 보호권으로 넘긴 날. 1.1은 마지막으로 쓴 것만 남겨서, 목록이 없으면 거기서 읽는다.
+  Set<String> get _shieldDays {
+    final saved = _prefs.getStringList(_shieldDaysKey);
+    if (saved != null) return saved.toSet();
+    final parts = _prefs.getString(_streakEventKey)?.split('|');
+    if (parts == null || parts.length != 4) return {};
+    return _daysBefore(DateTime.parse('${parts[0]}T00:00:00Z'), int.parse(parts[2])).toSet();
+  }
+
+  /// [today]까지 최근 [count]일. 오래된 날부터.
+  List<StreakDay> recentDays(DateTime today, int count) {
+    final shields = {..._shieldDays, ..._daysBefore(today, shieldsInUse(today))};
+    return [
+      for (var i = count - 1; i >= 0; i--)
+        if (today.subtract(Duration(days: i)) case final date)
+          if (dailyFor(date) case final record?)
+            StreakDay(date, StreakDayKind.played, chosung: record.chosung, score: record.score)
+          else if (i == 0)
+            StreakDay(date, StreakDayKind.pending)
+          else if (shields.contains(DailySchedule.dateKey(date)))
+            StreakDay(date, StreakDayKind.shield)
+          else
+            StreakDay(date, StreakDayKind.missed),
+    ];
+  }
+
+  /// 화면 전체로 축하하는 날: 7일마다(보호권을 받는 날), 30일, 100일마다.
+  static bool isMilestone(int streak) =>
+      streak > 0 && (streak % shieldEveryDays == 0 || streak == 30 || streak % 100 == 0);
 
   int get bestStreak => _prefs.getInt(_bestStreakKey) ?? 0;
 

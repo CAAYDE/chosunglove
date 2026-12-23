@@ -7,7 +7,9 @@ import 'package:share_plus/share_plus.dart';
 
 import '../core/leaderboard/leaderboard_service.dart';
 import '../core/theme/app_theme.dart';
+import '../game/records.dart';
 import '../widgets/share_card.dart';
+import '../widgets/streak_share_card.dart';
 
 /// 결과 공유 시트: 카드 미리보기와 "이미지로 공유" 버튼.
 ///
@@ -19,30 +21,36 @@ Future<void> showShareSheet(
   required int score,
   required List<bool> rareFlags,
   Future<MyRank?>? rank,
-}) {
-  return showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    backgroundColor: Palette.card,
-    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-    builder: (_) => _ShareSheet(daily: daily, chosung: chosung, score: score, rareFlags: rareFlags, rank: rank),
-  );
-}
+}) => _show(
+  context,
+  title: '결과 공유하기',
+  card: FutureBuilder<MyRank?>(
+    future: rank,
+    builder: (context, snapshot) =>
+        ShareCard(daily: daily, chosung: chosung, score: score, rareFlags: rareFlags, rank: snapshot.data?.rank),
+  ),
+);
+
+/// 연속 기록 자랑하기 시트.
+Future<void> showStreakShareSheet(BuildContext context, {required int streak, required List<StreakDay> days}) => _show(
+  context,
+  title: '연속 기록 자랑하기',
+  card: StreakShareCard(streak: streak, days: days),
+);
+
+Future<void> _show(BuildContext context, {required String title, required Widget card}) => showModalBottomSheet<void>(
+  context: context,
+  isScrollControlled: true,
+  backgroundColor: Palette.card,
+  shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+  builder: (_) => _ShareSheet(title: title, card: card),
+);
 
 class _ShareSheet extends StatefulWidget {
-  const _ShareSheet({
-    required this.daily,
-    required this.chosung,
-    required this.score,
-    required this.rareFlags,
-    this.rank,
-  });
+  const _ShareSheet({required this.title, required this.card});
 
-  final bool daily;
-  final String chosung;
-  final int score;
-  final List<bool> rareFlags;
-  final Future<MyRank?>? rank;
+  final String title;
+  final Widget card;
 
   @override
   State<_ShareSheet> createState() => _ShareSheetState();
@@ -97,23 +105,12 @@ class _ShareSheetState extends State<_ShareSheet> {
               decoration: BoxDecoration(color: Palette.line, borderRadius: BorderRadius.circular(2)),
             ),
             const SizedBox(height: 16),
-            const Text('결과 공유하기', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+            Text(widget.title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
             const SizedBox(height: 16),
-            FutureBuilder<MyRank?>(
-              future: widget.rank,
-              // 기기 글자 크기 설정과 상관없이 늘 같은 카드 이미지가 나오게 한다 (큰 글씨에서 줄이 잘리는 것 방지)
-              builder: (context, snapshot) => RepaintBoundary(
-                key: _cardKey,
-                child: MediaQuery.withNoTextScaling(
-                  child: ShareCard(
-                    daily: widget.daily,
-                    chosung: widget.chosung,
-                    score: widget.score,
-                    rareFlags: widget.rareFlags,
-                    rank: snapshot.data?.rank,
-                  ),
-                ),
-              ),
+            // 기기 글자 크기 설정과 상관없이 늘 같은 카드 이미지가 나오게 한다 (큰 글씨에서 줄이 잘리는 것 방지)
+            RepaintBoundary(
+              key: _cardKey,
+              child: MediaQuery.withNoTextScaling(child: widget.card),
             ),
             const SizedBox(height: 20),
             SizedBox(

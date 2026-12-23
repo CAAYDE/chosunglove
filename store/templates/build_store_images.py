@@ -28,9 +28,9 @@ FONT_S = file_url(os.path.join(ROOT, 'app', 'assets', 'fonts', 'Pretendard-SemiB
 SLIDES = [
     ('s1_home', '매일 새로운 <em>초성</em>', '오후 4시마다 바뀌어요'),
     ('s3_game', '<em>60초</em> 동안 마구 입력', '생각나는 단어를 전부'),
-    ('s4_result', '<em>희귀 단어</em>를 찾아라', '잘 안 쓰는 단어는 따로 표시'),
+    ('s4_result', '<em>희귀 단어</em>를 찾아라', '잘 안 쓰는 단어는 2점'),
     ('s5_missed', '아, 이 단어가 <em>있었지</em>', '놓친 단어를 확인해요'),
-    ('s0_howto', '규칙은 <em>간단해요</em>', '초성 맞는 2글자 단어면 1점'),
+    ('s0_howto', '규칙은 <em>간단해요</em>', '초성에 맞는 2글자 단어'),
 ]
 
 CSS = f"""

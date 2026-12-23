@@ -9,6 +9,9 @@ abstract final class Palette {
   static const line = Color(0xFFE4DFD5);
   static const accent = Color(0xFFFF5A36); // 포인트 (버튼, 희귀 단어)
   static const good = Color(0xFF1E9E6A);
+
+  /// 잔디 색. 점수가 높을수록 진하다 (StreakDay.level).
+  static const grass = [Color(0xFFFFE3DA), Color(0xFFFFB8A3), Color(0xFFFF8A6B), accent];
   static const bad = Color(0xFFE5484D);
 }
 

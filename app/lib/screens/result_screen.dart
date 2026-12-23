@@ -11,12 +11,15 @@ import '../core/leaderboard/leaderboard_service.dart';
 import '../core/theme/app_theme.dart';
 import '../game/daily_schedule.dart';
 import '../game/game_controller.dart';
+import '../game/records.dart';
 import '../widgets/chosung_tiles.dart';
 import '../widgets/reminder_offer_dialog.dart';
+import '../widgets/streak_card.dart';
 import '../widgets/word_chip.dart';
 import 'game_screen.dart';
 import 'ranking_flow.dart';
 import 'share_sheet.dart';
+import 'streak_celebration.dart';
 import 'word_meaning_sheet.dart';
 
 class ResultScreen extends StatefulWidget {
@@ -65,6 +68,13 @@ class _ResultScreenState extends State<ResultScreen> {
   bool _started = false;
   Future<MyRank?>? _rank;
 
+  /// 이날까지의 연속 기록과 최근 7일. 오늘의 초성이 아니면 0.
+  int _streak = 0;
+  List<StreakDay> _week = const [];
+
+  /// 화면 전체 연출. 로그인 창과 알림 권유는 이것이 닫힌 뒤에 띄운다. 연출이 없는 날은 null.
+  Future<void>? _celebration;
+
   bool get _isDaily => widget.mode == GameMode.daily;
 
   List<String> _computeMissed() {
@@ -79,6 +89,13 @@ class _ResultScreenState extends State<ResultScreen> {
     if (_started) return;
     _started = true;
 
+    final date = widget.gameDate;
+    if (_isDaily && date != null) {
+      _streak = services.records.currentStreak(date);
+      _week = services.records.recentDays(date, 7);
+      if (widget.justFinished && Records.isMilestone(_streak)) _celebration = _celebrate();
+    }
+
     // 더 보기 광고를 누를 가능성이 높으니 미리 불러둔다
     if (_missed.length > AppConfig.freeMissedWords) services.ads.preload(AdPlacements.missedWordsAll);
     if (_isDaily && services.leaderboard.enabled) _rank = _submitAndLoadRank();
@@ -88,10 +105,27 @@ class _ResultScreenState extends State<ResultScreen> {
     if (_rank == null) _askSoon();
   }
 
+  /// 점수가 올라가는 것을 보여준 뒤 연속 기록을 화면 전체로 축하한다.
+  Future<void> _celebrate() async {
+    await Future<void>.delayed(const Duration(milliseconds: 850));
+    if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? false)) return;
+    await showStreakCelebration(
+      context,
+      streak: _streak,
+      days: _week,
+      message: _streakMessage,
+      fx: services.fx,
+      onShare: _shareStreak,
+    );
+  }
+
+  void _shareStreak(BuildContext context) => showStreakShareSheet(context, streak: _streak, days: _week);
+
   /// 한 번에 하나만 묻는다: 오늘의 초성 뒤에는 알림을 먼저 권하고(평생 한 번),
   /// 아니면 기분 좋은 순간(10개 이상 찾았거나 연습 최고 기록 갱신)에 리뷰를 부탁한다.
   /// 다른 창(Play 게임즈 로그인 창 등)이 떠 있으면 건너뛴다: 구글 창 두 개가 겹치고, 몇 번 안 되는 요청 기회를 날린다.
-  void _askSoon({bool signInShown = false}) {
+  Future<void> _askSoon({bool signInShown = false}) async {
+    await _celebration;
     final happy = widget.words.length >= 10 || widget.newPracticeBest;
     Future.delayed(const Duration(milliseconds: 1500), () {
       if (!mounted) return;
@@ -113,6 +147,11 @@ class _ResultScreenState extends State<ResultScreen> {
     final date = widget.gameDate;
     final score = widget.score;
     if (widget.justFinished && date != null) {
+      if (_celebration != null) {
+        // 점수는 바로 올리고, 로그인이 필요하면 창은 축하가 끝난 뒤에 띄운다
+        await services.dailySubmitter.submit(date, score: score);
+        await _celebration;
+      }
       await services.dailySubmitter.submit(date, score: score, signInIfNeeded: true);
       if (mounted) _askSoon(signInShown: services.dailySubmitter.lastSubmitShowedSignIn);
     }
@@ -173,11 +212,13 @@ class _ResultScreenState extends State<ResultScreen> {
     rank: _rank,
   );
 
-  /// 이날 보호권을 쓰거나 받았으면 알려 주는 문구.
-  String? get _streakNotice {
-    final date = widget.gameDate;
-    final event = _isDaily && date != null ? services.records.streakEventFor(date) : null;
-    if (event == null) return null;
+  /// 연속 기록 카드의 문구. 이날 보호권을 쓰거나 받았으면 그것부터 알린다.
+  String get _streakMessage {
+    final event = services.records.streakEventFor(widget.gameDate!);
+    if (event == null) {
+      if (Records.isMilestone(_streak)) return '$_streak일을 채웠어요. 정말 대단해요';
+      return '내일도 오면 ${_streak + 1}일이에요';
+    }
     return [
       if (event.shieldsUsed > 0) '보호권 ${event.shieldsUsed}개를 써서 ${event.streak}일 연속으로 이어졌어요',
       if (event.shieldEarned) '${event.streak}일 연속 참여로 보호권 1개를 받았어요',
@@ -285,20 +326,16 @@ class _ResultScreenState extends State<ResultScreen> {
               ),
             ),
           ],
-          if (_streakNotice case final notice?) ...[
+          if (_streak > 0) ...[
             const SizedBox(height: 20),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              decoration: BoxDecoration(color: Palette.card, borderRadius: BorderRadius.circular(16)),
-              child: Row(
-                children: [
-                  const Icon(Icons.shield_rounded, color: Palette.accent),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(notice, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, height: 1.5)),
-                  ),
-                ],
-              ),
+            StreakCard(
+              streak: _streak,
+              days: _week,
+              message: _streakMessage,
+              fx: services.fx,
+              // 화면 전체 연출이 있는 날은 카드까지 따로 움직이지 않는다
+              animate: widget.justFinished && _celebration == null,
+              onShare: Records.isMilestone(_streak) ? () => _shareStreak(context) : null,
             ),
           ],
           const SizedBox(height: 32),

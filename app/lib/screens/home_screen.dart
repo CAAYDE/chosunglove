@@ -14,11 +14,13 @@ import '../game/game_controller.dart';
 import '../game/records.dart';
 import '../widgets/chosung_tiles.dart';
 import '../widgets/how_to_play_dialog.dart';
+import '../widgets/streak_widgets.dart';
 import '../widgets/update_ready_dialog.dart';
 import 'game_screen.dart';
 import 'ranking_flow.dart';
 import 'result_screen.dart';
 import 'settings_screen.dart';
+import 'streak_history_sheet.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -184,6 +186,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     _refresh();
   }
 
+  void _openStreak() {
+    services.fx.tap();
+    showStreakHistory(context, records: services.records, gameDate: _gameDate, fx: services.fx);
+  }
+
   void _playPractice() {
     _go(GameScreen(mode: GameMode.practice, chosung: services.nextPracticeChosung()));
   }
@@ -231,20 +238,37 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   ),
                 ),
                 const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _StatTile(label: '연속 참여', value: '$streak일'),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: _StatTile(label: '최장 연속', value: '${records.bestStreak}일'),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: _StatTile(label: '연습 최고', value: '${records.practiceBest}점'),
-                    ),
-                  ],
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        child: _StatTile(
+                          label: '연속 참여',
+                          value: '$streak일',
+                          onTap: _openStreak,
+                          footer: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              for (final day in records.recentDays(_gameDate, 7))
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 1.5),
+                                  child: GrassCell(day: day, size: 9),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: _StatTile(label: '최장 연속', value: '${records.bestStreak}일'),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: _StatTile(label: '연습 최고', value: '${records.practiceBest}점'),
+                      ),
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 12),
                 _ShieldRow(
@@ -424,22 +448,36 @@ class _ShieldRow extends StatelessWidget {
 }
 
 class _StatTile extends StatelessWidget {
-  const _StatTile({required this.label, required this.value});
+  const _StatTile({required this.label, required this.value, this.footer, this.onTap});
 
   final String label;
   final String value;
+  final Widget? footer;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 14),
-      decoration: BoxDecoration(color: Palette.card, borderRadius: BorderRadius.circular(16)),
-      child: Column(
-        children: [
-          Text(value, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 2),
-          Text(label, style: const TextStyle(fontSize: 12, color: Palette.inkSoft)),
-        ],
+    return Semantics(
+      button: onTap != null,
+      child: Material(
+        color: Palette.card,
+        borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(value, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 2),
+                Text(label, style: const TextStyle(fontSize: 12, color: Palette.inkSoft)),
+                if (footer != null) ...[const SizedBox(height: 7), footer!],
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

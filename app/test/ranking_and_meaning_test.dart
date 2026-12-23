@@ -227,6 +227,7 @@ void main() {
         ('ㅁㅃ', '물뽕'),
         ('ㅇㅎ', '약하'),
         ('ㅇㅎ', '의희'),
+        ('ㅈㅅ', '조스'),
       ]) {
         expect(dictionary.isValid(c, w), isFalse, reason: w);
       }

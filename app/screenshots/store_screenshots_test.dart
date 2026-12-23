@@ -78,6 +78,18 @@ class _ShownLeaderboard extends NoLeaderboardService {
   bool get enabled => true;
 }
 
+/// 어제까지 닷새 연속으로 참여한 기록. 잔디와 연속 카드가 비어 보이지 않게.
+Map<String, Object> _played() {
+  final today = DailySchedule.gameDate();
+  String key(int ago) => DailySchedule.dateKey(today.subtract(Duration(days: ago)));
+  return {
+    for (final (i, score) in [9, 4, 13, 7, 15].indexed) 'daily_${key(i + 1)}': '{"c":"ㄱㅅ","w":[],"s":$score}',
+    'daily_last': key(1),
+    'daily_streak': 5,
+    'daily_best_streak': 5,
+  };
+}
+
 Widget _app(AppServices s, Widget home) => AppScope(
   services: s,
   child: MaterialApp(debugShowCheckedModeBanner: false, theme: AppTheme.light(), home: home),
@@ -103,7 +115,7 @@ void main() {
   });
 
   testWidgets('홈과 첫 실행 안내', (tester) async {
-    final s = await _services();
+    final s = await _services(prefs: _played());
     await tester.pumpWidget(_app(s, const HomeScreen()));
     await tester.pump(); // 첫 실행 여부를 저장한 뒤 안내 팝업이 열린다
     await tester.pump(const Duration(milliseconds: 900)); // 안내 팝업 등장 애니메이션
@@ -116,7 +128,7 @@ void main() {
   });
 
   testWidgets('카운트다운, 게임 중, 결과', (tester) async {
-    final s = await _services(prefs: {'onboarding_how_to_seen': true});
+    final s = await _services(prefs: {'onboarding_how_to_seen': true, ..._played()});
     final date = DailySchedule.gameDate();
     const chosung = 'ㅈㅅ'; // 찍는 날짜와 상관없이 스토어 이미지끼리 같은 초성이 나오게
 
@@ -177,8 +189,13 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
     await _shot(tester, 's4_result');
 
+    // 놓친 단어는 연속 기록 카드 아래에 있어 끝까지 내린 뒤 찍는다
+    await tester.drag(find.byType(ListView).first, const Offset(0, -600));
+    await tester.pump(const Duration(seconds: 1));
     await tester.tap(find.text('광고 보고 더 보기'));
     await tester.pump(const Duration(milliseconds: 500));
+    await tester.drag(find.byType(ListView).first, const Offset(0, -600));
+    await tester.pump(const Duration(seconds: 1));
     await _shot(tester, 's5_missed');
     expect(AppConfig.unlockedMissedWords, greaterThan(AppConfig.freeMissedWords));
 
