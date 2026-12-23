@@ -8,12 +8,19 @@ import 'hangul.dart';
 class WordMeaning {
   const WordMeaning({required this.source, required this.senses});
 
-  /// 자료의 한 줄: [출처 기호, 뜻, 뜻, ...]
-  factory WordMeaning.fromRow(List<String> row) =>
-      WordMeaning(source: _sources[row.first] ?? '', senses: row.sublist(1));
+  /// 자료의 한 줄: [출처 기호, 뜻, 뜻, ...]. 뜻이 두 곳에서 왔으면 기호가 두 개다 ('ks'). 'c'는 직접 쓴 뜻.
+  factory WordMeaning.fromRow(List<String> row) {
+    final marks = row.first.split('');
+    final dictionaries = marks.map((c) => _dictionaries[c]).nonNulls.join(', ');
+    return WordMeaning(
+      source: [if (marks.contains('c')) '초성퀴즈', if (dictionaries.isNotEmpty) '국립국어원 $dictionaries'].join(', '),
+      senses: row.sublist(1),
+    );
+  }
 
-  static const _sources = {'k': '한국어기초사전', 's': '표준국어대사전', 'o': '우리말샘'};
+  static const _dictionaries = {'k': '한국어기초사전', 's': '표준국어대사전', 'o': '우리말샘'};
 
+  /// '국립국어원 우리말샘'처럼 화면에 그대로 보여주는 이름.
   final String source;
   final List<String> senses;
 }

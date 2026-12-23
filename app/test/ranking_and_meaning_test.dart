@@ -118,15 +118,88 @@ void main() {
       }
     });
 
+    test('뜻풀이에 사전 내부 표시나 빈칸이 남지 않는다', () {
+      final broken = {
+        '빈 따옴표': RegExp(r'‘\s*’|“\s*”'),
+        '참조 번호': RegExp(r'[가-힣]0\d(?!\d)|‘[^’]*[가-힣] ?\d+’|「\d+」|\[\d'),
+        '태그': RegExp(r'</?[A-Za-z]|_no>|<img'),
+        '화살표나 밑줄': RegExp(r'[→⇒_]'),
+        '숫자가 빠진 차례': RegExp(r'(?<![가-힣])제(대|호|회|위|족)(,| (왕|태풍|대통령|원소)|에서)'),
+        '폰트에 없는 글자': RegExp(r'[\uE000-\uF8FF]'),
+      };
+      final found = <String>[];
+      for (final file in Directory('assets/data/meanings').listSync().whereType<File>()) {
+        for (final MapEntry(:key, :value) in WordMeanings.parse(file.readAsStringSync()).entries) {
+          for (final text in value.skip(1)) {
+            for (final MapEntry(key: kind, value: pattern) in broken.entries) {
+              if (pattern.hasMatch(text)) found.add('$key ($kind): $text');
+            }
+          }
+        }
+      }
+      expect(found, isEmpty);
+    });
+
+    test('본문의 숫자는 남기고, 널리 쓰는 뜻이 나온다', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      final m = WordMeanings();
+      Future<String> first(String chosung, String word) async => (await m.of(chosung, word))!.senses.first;
+      expect(await first('ㅇㅇ', '우왕'), contains('제32대 왕'));
+      expect(await first('ㅍㅋ', '피코'), contains('10⁻¹²배'));
+      expect((await m.of('ㅎㄱ', '황기'))!.senses, contains(startsWith('‘황기’의 뿌리')));
+      expect(await first('ㅇㄷ', '위대'), contains('훌륭하다'));
+      expect(await first('ㅇㄱ', '애기'), startsWith('‘아기’ 참고. '));
+    });
+
+    test('드문 뜻이 흔한 뜻을 밀어내지 않는다', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      final m = WordMeanings();
+      const expected = {
+        ('ㄷㅅ', '다시'): '반복해서 또', // 부사
+        ('ㄹㅋ', '루키'): '새로 데뷔한 운동선수', // 영화 제목보다 먼저
+        ('ㅈㅂ', '좀비'): '되살아난 시체', // meaning_order.txt
+        ('ㄱㅅ', '갓생'): '모범적인 삶',
+        ('ㄴㅆ', '남씨'): '성(姓)의 하나', // 표준국어대사전에는 위도 뜻만 있다
+        ('ㅇㅇ', '유약'): '도자기',
+        ('ㄹㄹ', '룰렛'): '구멍 뚫린 원반', // "도박 기구의 하나."에서 끊기지 않게
+        ('ㄱㄴ', '급냉'): '급속히 얼리거나', // 표준어 "급랭"의 뜻
+        ('ㅎㄱ', '허그'): '사람을 품에 안거나', // "포옹"의 뜻. 자료에는 공기업 이름만 있다
+        ('ㅂㅌ', '방탈'): '‘방 탈출’ 참고.',
+        ('ㄸㄸ', '딱딱'): '매우 굳고 단단하다', // 부사와 어근이 모두 있다
+        ('ㄲㄲ', '깔깔'): '웃는 소리',
+        ('ㅊㅇ', '창원'): '공업 도시', // "창원하다"의 어근보다 지명
+        ('ㅂㅅ', '버석'): '밟는 소리', // "버섯"의 방언보다 부사
+      };
+      for (final MapEntry(key: (chosung, word), value: text) in expected.entries) {
+        expect((await m.of(chosung, word))!.senses.first, contains(text), reason: word);
+      }
+      final both = (await m.of('ㅇㅇ', '유약'))!;
+      expect(both.source, '국립국어원 표준국어대사전, 한국어기초사전');
+      expect(both.senses, contains(startsWith('‘유약하다’의 어근. ')));
+    });
+
     test('앱에서 읽는 경로로 뜻을 찾는다', () async {
       TestWidgetsFlutterBinding.ensureInitialized();
       final m = WordMeanings();
-      expect((await m.of('ㅇㅍ', '악플'))!.source, '우리말샘');
+      expect((await m.of('ㅇㅍ', '악플'))!.source, '국립국어원 우리말샘');
       expect((await m.of('ㅇㄱ', '인강'))!.senses.first, contains('인터넷 강의'));
-      expect((await m.of('ㅅㅅ', '사슴'))!.source, '한국어기초사전');
+      expect((await m.of('ㅅㅅ', '사슴'))!.source, '국립국어원 한국어기초사전');
       expect((await m.of('ㄷㄱ', '다감'))!.senses.first, contains('감정'));
       expect((await m.of('ㄷㄱ', '두근'))!.senses.first, contains('두근거리다'));
-      expect(await m.of('ㅆㄴ', '썸남'), isNull);
+      expect(await m.of('ㅈㅊ', '저초'), isNull);
+    });
+
+    test('사전에 흔한 뜻이 없는 단어는 직접 쓴 뜻이 먼저 나온다', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      final m = WordMeanings();
+      final some = (await m.of('ㅆㄴ', '썸남'))!;
+      expect(some.source, '초성퀴즈');
+      expect(some.senses, hasLength(1));
+      final honey = (await m.of('ㄱㄲ', '개꿀'))!;
+      expect(honey.source, '초성퀴즈, 국립국어원 표준국어대사전');
+      expect(honey.senses.first, contains('큰 이득'));
+      expect(honey.senses.last, contains('벌집'));
+      expect((await m.of('ㅇㄲ', '영끌'))!.source, '초성퀴즈'); // 사전 풀이를 빼고 하나로 합쳤다
     });
 
     test('요즘 말은 인정하고, 비하와 성적 표현, 방언은 인정하지 않는다', () {
@@ -137,7 +210,7 @@ void main() {
       for (final (c, w) in [('ㅅㅈ', '새재'), ('ㅌㅅ', '튼살'), ('ㄷㄱ', '두근'), ('ㄷㄱ', '다감'), ('ㅅㅈ', '솔직')]) {
         expect(dictionary.isValid(c, w), isTrue, reason: w);
       }
-      for (final (c, w) in [('ㅅㅍ', '섹파'), ('ㅇㄴ', '왜놈'), ('ㅁㄱ', '모고'), ('ㅅㄴ', '상놈'), ('ㅈㄴ', '중놈')]) {
+      for (final (c, w) in [('ㅅㅍ', '섹파'), ('ㅇㄴ', '왜놈'), ('ㅁㄱ', '모고'), ('ㅅㄴ', '상놈'), ('ㅈㄴ', '중놈'), ('ㅁㅃ', '물뽕')]) {
         expect(dictionary.isValid(c, w), isFalse, reason: w);
       }
     });

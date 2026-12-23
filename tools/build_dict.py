@@ -83,6 +83,8 @@ def load_nikl():
     with open(NIKL, encoding="utf-8") as f:
         for line in f:
             s = json.loads(line)
+            if not WORD_RE.fullmatch(s["w"]):  # 뜻을 빌려 주는 말 (extract_nikl.py의 BORROWED)
+                continue
             if s["s"] == "std" and "b" in s:
                 roots.setdefault(s["w"], set()).add(s["b"][0])
             if s["p"] != "명사" or s["t"] != "일반어":

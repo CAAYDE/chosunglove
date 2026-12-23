@@ -79,7 +79,7 @@ class _WordMeaningSheet extends StatelessWidget {
                               ),
                             ),
                           Text(
-                            '출처: 국립국어원 ${meaning.source}',
+                            '출처: ${meaning.source}',
                             style: const TextStyle(fontSize: 12, height: 1.5, color: Palette.inkSoft),
                           ),
                         ],
