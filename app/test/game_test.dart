@@ -74,7 +74,15 @@ void main() {
     test('희귀 단어는 2점, 흔한 단어와 쉬운 말의 어근, 요즘 말은 1점', () {
       expect(dict.pointsFor('ㄱㅅ', '감사'), 1);
       expect(dict.pointsFor('ㅅㅈ', '사정'), 1, reason: '숨김 단어');
-      for (final (c, w) in [('ㅍㅂ', '풍부'), ('ㅇㅁ', '예민'), ('ㅅㅈ', '솔직'), ('ㅇㅍ', '악플'), ('ㅇㅆ', '인싸'), ('ㅆㄴ', '썸남')]) {
+      for (final (c, w) in [
+        ('ㅍㅂ', '풍부'),
+        ('ㅇㅁ', '예민'),
+        ('ㅅㅈ', '솔직'),
+        ('ㅇㅈ', '우직'),
+        ('ㅇㅍ', '악플'),
+        ('ㅇㅆ', '인싸'),
+        ('ㅆㄴ', '썸남'),
+      ]) {
         expect(dict.pointsFor(c, w), 1, reason: w);
         expect(dict.missableFor(c).contains(w), isFalse, reason: w);
       }
