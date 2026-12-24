@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -6,12 +7,12 @@ import '../app_scope.dart';
 import '../config.dart';
 import '../core/ads/ad_gate.dart';
 import '../core/ads/rewarded_flow.dart';
-import '../core/contact/contact_mail.dart';
 import '../core/leaderboard/leaderboard_service.dart';
 import '../core/theme/app_theme.dart';
 import '../game/daily_schedule.dart';
 import '../game/game_controller.dart';
 import '../game/records.dart';
+import '../game/word_reporter.dart';
 import '../widgets/chosung_tiles.dart';
 import '../widgets/reminder_offer_dialog.dart';
 import '../widgets/streak_card.dart';
@@ -95,6 +96,9 @@ class _ResultScreenState extends State<ResultScreen> {
       _week = services.records.recentDays(date, 7);
       if (widget.justFinished && Records.isMilestone(_streak)) _celebration = _celebrate();
     }
+
+    // 전에 연결이 안 돼서 못 보낸 단어 제보가 있으면 보낸다
+    unawaited(services.wordReports.flush());
 
     // 더 보기 광고를 누를 가능성이 높으니 미리 불러둔다
     if (_missed.length > AppConfig.freeMissedWords) services.ads.preload(AdPlacements.missedWordsAll);
@@ -187,20 +191,10 @@ class _ResultScreenState extends State<ResultScreen> {
     showWordMeaning(context, services.meanings, chosung: widget.chosung, word: word);
   }
 
-  /// 있는 단어인데 없다고 나왔을 때. 무엇을 보내는지 보이도록 메일 앱에 채워 주기만 한다.
-  void _reportRejected() {
+  /// 있는 단어인데 없다고 나왔을 때. 한 번 누르면 바로 보낸다.
+  void _report(String word) {
     services.fx.tap();
-    openContactMail(
-      context,
-      email: AppConfig.contactEmail,
-      appName: AppConfig.appName,
-      topic: '단어 제보',
-      message:
-          '사전에 없다고 나왔지만 실제로 있는 단어예요.\n'
-          '아닌 단어는 지우고 보내 주세요.\n\n'
-          '초성: ${widget.chosung}\n'
-          '단어: ${widget.rejected.join(', ')}',
-    );
+    services.wordReports.report(word);
   }
 
   void _share() => showShareSheet(
@@ -340,7 +334,7 @@ class _ResultScreenState extends State<ResultScreen> {
           ],
           const SizedBox(height: 32),
           const _SectionTitle('내가 찾은 단어'),
-          if (widget.words.isNotEmpty) const _MeaningHint(),
+          if (widget.words.isNotEmpty) const _Hint(_meaningHint),
           const SizedBox(height: 10),
           if (widget.words.isEmpty)
             const Text('이번엔 하나도 못 찾았어요', style: TextStyle(color: Palette.inkSoft))
@@ -359,22 +353,30 @@ class _ResultScreenState extends State<ResultScreen> {
           if (widget.rejected.isNotEmpty) ...[
             const SizedBox(height: 32),
             const _SectionTitle('사전에 없던 단어'),
-            const SizedBox(height: 10),
-            WordChipGrid(
-              chips: [
-                for (final w in widget.rejected)
-                  WordChip(word: w, style: WordChipStyle.missed, fill: true, onTap: () => _showMeaning(w)),
-              ],
-            ),
-            const SizedBox(height: 4),
-            Center(
-              child: TextButton(onPressed: _reportRejected, child: const Text('있는 단어라면 알려 주세요')),
-            ),
+            if (services.wordReports.enabled) ...[
+              const _Hint('있는 단어라면 제보해 주세요'),
+              const SizedBox(height: 6),
+              for (final w in widget.rejected)
+                _RejectedRow(
+                  word: w,
+                  reporter: services.wordReports,
+                  onTap: () => _showMeaning(w),
+                  onReport: () => _report(w),
+                ),
+            ] else ...[
+              const SizedBox(height: 10),
+              WordChipGrid(
+                chips: [
+                  for (final w in widget.rejected)
+                    WordChip(word: w, style: WordChipStyle.missed, fill: true, onTap: () => _showMeaning(w)),
+                ],
+              ),
+            ],
           ],
           if (_missed.isNotEmpty) ...[
             const SizedBox(height: 32),
             const _SectionTitle('놓친 단어'),
-            if (widget.words.isEmpty) const _MeaningHint(),
+            if (widget.words.isEmpty) const _Hint(_meaningHint),
             const SizedBox(height: 10),
             WordChipGrid(
               chips: [
@@ -411,13 +413,58 @@ class _ResultScreenState extends State<ResultScreen> {
   }
 }
 
-class _MeaningHint extends StatelessWidget {
-  const _MeaningHint();
+/// 사전에 없던 단어 한 줄: 왼쪽은 단어(누르면 사전 안내), 오른쪽은 제보 버튼.
+class _RejectedRow extends StatelessWidget {
+  const _RejectedRow({required this.word, required this.reporter, required this.onTap, required this.onReport});
+
+  final String word;
+  final WordReporter reporter;
+  final VoidCallback onTap;
+  final VoidCallback onReport;
 
   @override
-  Widget build(BuildContext context) => const Padding(
-    padding: EdgeInsets.only(top: 2),
-    child: Text('단어를 누르면 뜻을 볼 수 있어요', style: TextStyle(fontSize: 13, height: 1.5, color: Palette.inkSoft)),
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 4),
+    child: Row(
+      children: [
+        WordChip(word: word, style: WordChipStyle.missed, onTap: onTap),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: ListenableBuilder(
+              listenable: reporter,
+              builder: (context, _) {
+                final done = reporter.isReported(word);
+                return TextButton.icon(
+                  onPressed: done ? null : onReport,
+                  style: TextButton.styleFrom(
+                    disabledForegroundColor: Palette.good,
+                    textStyle: const TextStyle(fontFamily: 'Pretendard', fontSize: 15, fontWeight: FontWeight.w700),
+                  ),
+                  icon: done ? const Icon(Icons.check_rounded, size: 18) : null,
+                  label: Text(done ? '제보했어요' : '제보하기', semanticsLabel: done ? '$word 제보했어요' : '$word 제보하기'),
+                );
+              },
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+const _meaningHint = '단어를 누르면 뜻을 볼 수 있어요';
+
+class _Hint extends StatelessWidget {
+  const _Hint(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 2),
+    child: Text(text, style: const TextStyle(fontSize: 13, height: 1.5, color: Palette.inkSoft)),
   );
 }
 

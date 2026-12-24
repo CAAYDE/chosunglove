@@ -9,19 +9,11 @@ import 'package:url_launcher/url_launcher.dart';
 ///
 /// 본문에 넣는 정보(앱 버전, Android 버전, 기기 모델)는 개인정보처리방침 2-1에 적은 항목과 같아야 한다.
 /// 메일 앱이 없으면 주소를 클립보드에 복사하고 안내한다.
-///
-/// [topic]은 제목에, [message]는 본문 맨 위에 미리 채울 내용.
-Future<void> openContactMail(
-  BuildContext context, {
-  required String email,
-  required String appName,
-  String topic = '문의',
-  String message = '문의 내용을 적어 주세요.\n\n',
-}) async {
+Future<void> openContactMail(BuildContext context, {required String email, required String appName}) async {
   final messenger = ScaffoldMessenger.of(context);
-  final body = '$message\n\n${await _deviceInfo()}';
+  final body = '문의 내용을 적어 주세요.\n\n\n\n${await _deviceInfo()}';
   // mailto 쿼리는 공백을 +가 아닌 %20으로 써야 메일 앱에서 깨지지 않는다
-  final query = 'subject=${Uri.encodeComponent('[$appName] $topic')}&body=${Uri.encodeComponent(body)}';
+  final query = 'subject=${Uri.encodeComponent('[$appName] 문의')}&body=${Uri.encodeComponent(body)}';
   final uri = Uri.parse('mailto:$email?$query');
 
   var opened = false;

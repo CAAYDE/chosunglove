@@ -6,6 +6,7 @@ import 'package:chosung_game/core/ads/ad_gate.dart';
 import 'package:chosung_game/core/feedback/feedback.dart';
 import 'package:chosung_game/core/leaderboard/leaderboard_service.dart';
 import 'package:chosung_game/core/notifications/notification_gate.dart';
+import 'package:chosung_game/core/report/word_report_gate.dart';
 import 'package:chosung_game/core/review/review_prompter.dart';
 import 'package:chosung_game/core/settings/app_settings.dart';
 import 'package:chosung_game/core/update/update_gate.dart';
@@ -18,6 +19,7 @@ import 'package:chosung_game/game/practice_deck.dart';
 import 'package:chosung_game/game/records.dart';
 import 'package:chosung_game/game/word_dictionary.dart';
 import 'package:chosung_game/game/word_meanings.dart';
+import 'package:chosung_game/game/word_reporter.dart';
 import 'package:chosung_game/screens/game_screen.dart';
 import 'package:chosung_game/screens/ranking_flow.dart';
 import 'package:chosung_game/screens/ranking_screen.dart';
@@ -80,6 +82,7 @@ void main() {
       dailySubmitter: DailyScoreSubmitter(records: records, leaderboard: leaderboard),
       reminders: DailyReminders(prefs, records: records, gate: const NoNotificationGate()),
       updates: UpdatePrompter(prefs, gate: const NoUpdateGate()),
+      wordReports: WordReporter(prefs, gate: const NoWordReportGate(), appVersion: () async => ''),
     );
   });
 
@@ -315,7 +318,7 @@ void main() {
       await pump(tester, result(const ['갬숙']));
       expect(find.text('사전에 없던 단어'), findsOneWidget);
       expect(find.text('갬숙'), findsOneWidget);
-      expect(find.text('있는 단어라면 알려 주세요'), findsOneWidget);
+      expect(find.text('제보하기'), findsNothing, reason: '받을 곳이 없는 빌드에서는 버튼을 보여주지 않는다');
     });
   });
 

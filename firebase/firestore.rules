@@ -1,0 +1,24 @@
+rules_version = '2';
+
+// 단어 제보만 받는다. Firebase 콘솔 > Firestore Database > 규칙에 그대로 붙여 넣고 게시한다.
+// 형식은 app/lib/core/report/word_report_gate.dart와 같아야 한다.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /word_reports/{id} {
+      // 앱은 새 제보를 추가만 한다. 읽기, 수정, 삭제는 콘솔에서만 된다
+      allow read, update, delete: if false;
+      allow create: if valid(id, request.resource.data);
+    }
+
+    function valid(id, d) {
+      return d.keys().hasOnly(['word', 'chosung', 'app', 'at'])
+        && d.keys().hasAll(['word', 'chosung', 'app', 'at'])
+        && d.word is string && d.word.matches('[가-힣]{2}')
+        && d.chosung is string && d.chosung.matches('[ㄱ-ㅎ]{2}')
+        && d.app is string && d.app.size() <= 20
+        && d.at == request.time
+        && id.matches('[가-힣]{2}_[a-z0-9]{8}')
+        && id.split('_')[0] == d.word;
+    }
+  }
+}

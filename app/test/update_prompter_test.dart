@@ -6,6 +6,7 @@ import 'package:chosung_game/core/ads/ad_gate.dart';
 import 'package:chosung_game/core/feedback/feedback.dart';
 import 'package:chosung_game/core/leaderboard/leaderboard_service.dart';
 import 'package:chosung_game/core/notifications/notification_gate.dart';
+import 'package:chosung_game/core/report/word_report_gate.dart';
 import 'package:chosung_game/core/review/review_prompter.dart';
 import 'package:chosung_game/core/settings/app_settings.dart';
 import 'package:chosung_game/core/update/update_gate.dart';
@@ -17,6 +18,7 @@ import 'package:chosung_game/game/practice_deck.dart';
 import 'package:chosung_game/game/records.dart';
 import 'package:chosung_game/game/word_dictionary.dart';
 import 'package:chosung_game/game/word_meanings.dart';
+import 'package:chosung_game/game/word_reporter.dart';
 import 'package:chosung_game/screens/game_screen.dart';
 import 'package:chosung_game/screens/home_screen.dart';
 import 'package:clock/clock.dart';
@@ -252,6 +254,7 @@ void main() {
         dailySubmitter: DailyScoreSubmitter(records: records, leaderboard: const NoLeaderboardService()),
         reminders: DailyReminders(prefs, records: records, gate: const NoNotificationGate()),
         updates: prompter,
+        wordReports: WordReporter(prefs, gate: const NoWordReportGate(), appVersion: () async => ''),
       );
       await tester.pumpWidget(
         AppScope(

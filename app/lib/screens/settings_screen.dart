@@ -3,11 +3,11 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../app_scope.dart';
 import '../config.dart';
-import '../core/contact/contact_mail.dart';
 import '../core/theme/app_theme.dart';
 import '../game/daily_reminders.dart';
 import '../game/daily_schedule.dart';
 import '../widgets/how_to_play_dialog.dart';
+import 'contact_screen.dart';
 import 'license_screen.dart';
 import 'share_sheet.dart';
 
@@ -67,7 +67,7 @@ class SettingsScreen extends StatelessWidget {
               title: const Text('문의하기'),
               trailing: const Icon(Icons.chevron_right),
               enabled: AppConfig.contactEmail.isNotEmpty,
-              onTap: () => openContactMail(context, email: AppConfig.contactEmail, appName: AppConfig.appName),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ContactScreen())),
             ),
             ListTile(
               title: const Text('개인정보처리방침'),

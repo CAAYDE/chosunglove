@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/ads/ad_config.dart';
@@ -12,6 +13,7 @@ import 'core/feedback/feedback.dart';
 import 'core/leaderboard/leaderboard_config.dart';
 import 'core/leaderboard/leaderboard_service.dart';
 import 'core/notifications/notification_gate.dart';
+import 'core/report/word_report_gate.dart';
 import 'core/review/review_prompter.dart';
 import 'core/settings/app_settings.dart';
 import 'core/update/update_gate.dart';
@@ -23,6 +25,7 @@ import 'game/practice_deck.dart';
 import 'game/records.dart';
 import 'game/word_dictionary.dart';
 import 'game/word_meanings.dart';
+import 'game/word_reporter.dart';
 
 /// 앱 전역 서비스 묶음.
 class AppServices {
@@ -40,6 +43,7 @@ class AppServices {
     required this.dailySubmitter,
     required this.reminders,
     required this.updates,
+    required this.wordReports,
   });
 
   final WordDictionary dictionary;
@@ -55,6 +59,7 @@ class AppServices {
   final DailyScoreSubmitter dailySubmitter;
   final DailyReminders reminders;
   final UpdatePrompter updates;
+  final WordReporter wordReports;
 
   static Future<AppServices> init() async {
     final prefs = await SharedPreferences.getInstance();
@@ -104,6 +109,16 @@ class AppServices {
         gate: isAndroid ? LocalNotificationGate() : const NoNotificationGate(),
       ),
       updates: UpdatePrompter(prefs, gate: isAndroid ? const PlayUpdateGate() : const NoUpdateGate()),
+      wordReports: WordReporter(
+        prefs,
+        gate: isAndroid
+            ? FirestoreWordReportGate(projectId: WordReportConfig.projectId, baseUrl: WordReportConfig.baseUrl)
+            : const NoWordReportGate(),
+        appVersion: () async {
+          final info = await PackageInfo.fromPlatform();
+          return '${info.version}+${info.buildNumber}';
+        },
+      ),
     );
   }
 
@@ -119,6 +134,7 @@ class AppServices {
         await reminders.refresh();
         // 앱이 중간에 꺼져서 못 올린 오늘 점수가 있으면 올린다
         await dailySubmitter.flush();
+        await wordReports.flush();
       } catch (_) {
         // 백그라운드 준비가 실패해도 게임에는 영향이 없다
       }

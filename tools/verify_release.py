@@ -9,7 +9,7 @@
   2. 업로드 키로 서명됐는지 (디버그 키 아님)
   3. 디버그 가능 설정, 평문 통신 허용이 없는지
   4. 테스트 광고 ID(구글 공개 테스트 ID)가 남아 있지 않은지 (AdMob 앱 ID, 광고 단위 ID 모두)
-  5. Play 게임즈 앱 ID가 실제 값인지
+  5. Play 게임즈 앱 ID가 실제 값인지, 단어 제보를 받을 Firebase 프로젝트 ID가 들어갔는지
   6. 권한이 허용 목록 안에 있는지 (새 권한이 생기면 알려줌)
   7. 코드 축소(R8)가 리플렉션으로 만드는 클래스의 생성자를 지우지 않았는지
      (2026-11-27 WorkDatabase 생성자가 지워져 시작하자마자 죽은 사고 재발 방지)
@@ -17,6 +17,7 @@
 이 스크립트는 파일만 검사한다. 업로드 전에 같은 설정의 릴리스 APK를 에뮬레이터에 깔아 직접 켜 볼 것.
 """
 import argparse
+import json
 import os
 import re
 import subprocess
@@ -182,6 +183,14 @@ def check_dart_values(z, allow_test_ads):
         ok('랭킹(리더보드) ID 들어 있음')
     else:
         (warn if allow_test_ads else fail)('랭킹 ID가 없음. 랭킹 버튼이 "준비 중"으로 나간다')
+    env = os.path.join(APP, 'env', 'release.json')
+    project = json.load(open(env, encoding='utf-8')).get('WORD_REPORT_PROJECT_ID', '') if os.path.exists(env) else ''
+    if project and project.encode() in data:
+        ok('단어 제보용 Firebase 프로젝트 ID 들어 있음')
+    else:
+        (warn if allow_test_ads else fail)('단어 제보용 프로젝트 ID가 없음. 제보 버튼이 나오지 않는다 (docs/firebase-setup.md)')
+    if b'http://10.0.2.2' in data:
+        fail('단어 제보 주소가 개발용 가짜 서버로 되어 있음')
 
 
 # R8이 지우면 안 되는 생성자 (seeds.txt = R8이 보존한 항목 목록)
