@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 오답 시 젤리처럼 좌우로 흔드는 래퍼. [ShakeController.shake]로 실행.
 class ShakeController extends ChangeNotifier {

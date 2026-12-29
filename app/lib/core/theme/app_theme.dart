@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 미니멀 테마: 종이색 배경 + 먹색 + 포인트 컬러 하나. 다음 앱에서는 [Palette]만 바꿔서 재사용.
 abstract final class Palette {

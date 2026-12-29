@@ -24,7 +24,7 @@ import 'package:chosung_game/screens/game_screen.dart';
 import 'package:chosung_game/screens/ranking_flow.dart';
 import 'package:chosung_game/screens/ranking_screen.dart';
 import 'package:chosung_game/screens/result_screen.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:games_services/games_services.dart';
 import 'package:shared_preferences/shared_preferences.dart';

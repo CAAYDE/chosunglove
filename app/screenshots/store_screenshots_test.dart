@@ -13,6 +13,7 @@ import 'package:chosung_game/core/ads/ad_gate.dart';
 import 'package:chosung_game/core/feedback/feedback.dart';
 import 'package:chosung_game/core/leaderboard/leaderboard_service.dart';
 import 'package:chosung_game/core/notifications/notification_gate.dart';
+import 'package:chosung_game/core/report/word_report_gate.dart';
 import 'package:chosung_game/core/review/review_prompter.dart';
 import 'package:chosung_game/core/settings/app_settings.dart';
 import 'package:chosung_game/core/theme/app_theme.dart';
@@ -25,9 +26,10 @@ import 'package:chosung_game/game/practice_deck.dart';
 import 'package:chosung_game/game/records.dart';
 import 'package:chosung_game/game/word_dictionary.dart';
 import 'package:chosung_game/game/word_meanings.dart';
+import 'package:chosung_game/game/word_reporter.dart';
 import 'package:chosung_game/screens/game_screen.dart';
 import 'package:chosung_game/screens/home_screen.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -67,6 +69,7 @@ Future<AppServices> _services({Map<String, Object> prefs = const {}}) async {
     dailySubmitter: DailyScoreSubmitter(records: records, leaderboard: const NoLeaderboardService()),
     reminders: DailyReminders(p, records: records, gate: const NoNotificationGate()),
     updates: UpdatePrompter(p, gate: const NoUpdateGate()),
+    wordReports: WordReporter(p, gate: const NoWordReportGate(), appVersion: () async => ''),
   );
 }
 

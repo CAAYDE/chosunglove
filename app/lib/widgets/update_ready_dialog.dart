@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 새 버전을 다 받은 뒤 지금 다시 시작할지 묻는다.
 Future<bool> showUpdateReadyDialog(BuildContext context) async {
