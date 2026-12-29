@@ -30,6 +30,16 @@ class AppSettings extends ChangeNotifier {
     notifyListeners();
   }
 
+  static const _usageLogKey = 'settings_usage_log';
+
+  /// 사용 기록 보내기 (설정 화면의 스위치).
+  bool get usageLog => _prefs.getBool(_usageLogKey) ?? true;
+
+  set usageLog(bool v) {
+    _prefs.setBool(_usageLogKey, v);
+    notifyListeners();
+  }
+
   static const _howToSeenKey = 'onboarding_how_to_seen';
 
   /// 첫 실행 안내(게임 방법)를 이미 봤는지.

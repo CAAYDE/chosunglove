@@ -75,6 +75,12 @@ class SettingsScreen extends StatelessWidget {
               enabled: AppConfig.privacyPolicyUrl.isNotEmpty,
               onTap: () => launchUrl(Uri.parse(AppConfig.privacyPolicyUrl), mode: LaunchMode.externalApplication),
             ),
+            if (services.usage.available)
+              ListTile(
+                title: const Text('사용 기록 보내기'),
+                subtitle: const Text('입력한 단어는 보내지 않아요'),
+                trailing: Switch(value: settings.usageLog, onChanged: services.usage.setOn),
+              ),
             _AdPrivacyTile(services: services),
             ListTile(
               title: const Text('라이선스'),

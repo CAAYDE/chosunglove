@@ -9,6 +9,8 @@ import 'core/ads/ad_config.dart';
 import 'core/ads/ad_gate.dart';
 import 'core/ads/admob_ads.dart';
 import 'core/ads/rewarded_ad_gate.dart';
+import 'core/analytics/firebase_usage_gate.dart';
+import 'core/analytics/usage_log.dart';
 import 'core/feedback/feedback.dart';
 import 'core/leaderboard/leaderboard_config.dart';
 import 'core/leaderboard/leaderboard_service.dart';
@@ -44,7 +46,8 @@ class AppServices {
     required this.reminders,
     required this.updates,
     required this.wordReports,
-  });
+    UsageLog? usage,
+  }) : usage = usage ?? UsageLog(settings);
 
   final WordDictionary dictionary;
   final WordMeanings meanings;
@@ -60,6 +63,9 @@ class AppServices {
   final DailyReminders reminders;
   final UpdatePrompter updates;
   final WordReporter wordReports;
+
+  /// 받을 곳을 넣지 않으면 아무것도 보내지 않는다.
+  final UsageLog usage;
 
   static Future<AppServices> init() async {
     final prefs = await SharedPreferences.getInstance();
@@ -119,6 +125,7 @@ class AppServices {
           return '${info.version}+${info.buildNumber}';
         },
       ),
+      usage: UsageLog(settings, gate: isAndroid && UsageLogConfig.enabled ? FirebaseUsageGate() : const NoUsageGate()),
     );
   }
 
@@ -127,6 +134,7 @@ class AppServices {
 
   /// 첫 화면이 뜬 뒤에 부르는 백그라운드 준비 (시작 속도에 영향을 주지 않게).
   void startBackground() {
+    unawaited(usage.start());
     unawaited(() async {
       try {
         await records.pruneOldDaily(DailySchedule.gameDate());

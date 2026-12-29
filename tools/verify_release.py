@@ -13,6 +13,7 @@
   6. 권한이 허용 목록 안에 있는지 (새 권한이 생기면 알려줌)
   7. 코드 축소(R8)가 리플렉션으로 만드는 클래스의 생성자를 지우지 않았는지
      (2026-11-27 WorkDatabase 생성자가 지워져 시작하자마자 죽은 사고 재발 방지)
+  8. 사용 기록이 꺼진 채 시작하고 광고 ID를 쓰지 않는지, 켠 빌드라면 Firebase 앱 ID가 들어갔는지
 
 이 스크립트는 파일만 검사한다. 업로드 전에 같은 설정의 릴리스 APK를 에뮬레이터에 깔아 직접 켜 볼 것.
 """
@@ -48,9 +49,10 @@ ALLOWED_PERMISSIONS = {
     'android.permission.RECEIVE_BOOT_COMPLETED',          # WorkManager, 재부팅 뒤 알림 다시 예약
     'android.permission.POST_NOTIFICATIONS',              # 오늘의 초성 알림 (사용자가 켤 때만 요청)
     'android.permission.VIBRATE',                         # 알림 진동
+    'com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE',  # 사용 기록 (설치 경로 확인)
     f'{PACKAGE}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION', # AndroidX 내부용
 }
-FORBIDDEN_FILES = re.compile(r'(\.jks|\.keystore|key\.properties|release\.json|\.pem|\.p12|\.env)$', re.I)
+FORBIDDEN_FILES = re.compile(r'(\.jks|\.keystore|key\.properties|release\.json|google-services\.json|\.pem|\.p12|\.env)$', re.I)
 
 failures = []
 warnings = []
@@ -217,6 +219,36 @@ def check_r8():
         ok(f'리플렉션용 생성자 {len(REQUIRED_SEEDS)}개 보존됨')
 
 
+# 사용 기록(Firebase Analytics)에서 꺼 둔 것. 개인정보처리방침과 맞아야 한다
+USAGE_FLAGS_OFF = [
+    'firebase_analytics_collection_enabled',
+    'google_analytics_adid_collection_enabled',
+    'google_analytics_ssaid_collection_enabled',
+    'google_analytics_automatic_screen_reporting_enabled',
+    'google_analytics_default_allow_ad_storage',
+    'google_analytics_default_allow_ad_user_data',
+    'google_analytics_default_allow_ad_personalization_signals',
+]
+
+
+def check_usage_log(z):
+    print('[7] 사용 기록')
+    m = open(MANIFEST, encoding='utf-8').read() if os.path.exists(MANIFEST) else ''
+    missing = [f for f in USAGE_FLAGS_OFF if not re.search(rf'android:name="{f}"\s+android:value="false"', m)]
+    if missing:
+        fail('꺼져 있어야 하는 수집 설정이 없음: ' + ', '.join(missing))
+    else:
+        ok('꺼진 채 시작, 광고 ID와 광고용 신호 끔')
+    env = os.path.join(APP, 'env', 'release.json')
+    on = os.path.exists(env) and json.load(open(env, encoding='utf-8')).get('USAGE_LOG') == 'on'
+    if not on:
+        ok('사용 기록을 보내지 않는 빌드 (USAGE_LOG 없음)')
+    elif b'google_app_id' in z.read('base/resources.pb'):
+        ok('Firebase 앱 ID 들어 있음')
+    else:
+        fail('USAGE_LOG가 켜져 있는데 Firebase 앱 ID가 없음 (app/env/google-services.json 확인)')
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument('--allow-test-ads', action='store_true', help='테스트 광고, 랭킹 미설정을 실패 대신 주의로')
@@ -233,6 +265,7 @@ def main():
         check_manifest(args.allow_test_ads)
         check_pgs(z, args.allow_test_ads)
         check_dart_values(z, args.allow_test_ads)
+        check_usage_log(z)
     check_r8()
 
     print()

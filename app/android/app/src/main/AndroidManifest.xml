@@ -35,6 +35,14 @@
         <meta-data
             android:name="com.google.android.gms.games.APP_ID"
             android:value="@string/pgs_app_id" />
+        <!-- 사용 기록 (Firebase Analytics): 꺼진 채 시작하고 앱이 설정을 보고 켠다. 광고 ID와 광고용 신호는 쓰지 않는다 -->
+        <meta-data android:name="firebase_analytics_collection_enabled" android:value="false" />
+        <meta-data android:name="google_analytics_adid_collection_enabled" android:value="false" />
+        <meta-data android:name="google_analytics_ssaid_collection_enabled" android:value="false" />
+        <meta-data android:name="google_analytics_automatic_screen_reporting_enabled" android:value="false" />
+        <meta-data android:name="google_analytics_default_allow_ad_storage" android:value="false" />
+        <meta-data android:name="google_analytics_default_allow_ad_user_data" android:value="false" />
+        <meta-data android:name="google_analytics_default_allow_ad_personalization_signals" android:value="false" />
         <!-- 예약 알림 (flutter_local_notifications): 정해진 시각에 띄우기, 재부팅과 앱 업데이트 뒤 다시 예약 -->
         <receiver
             android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver"

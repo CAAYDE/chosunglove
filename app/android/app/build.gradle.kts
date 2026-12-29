@@ -1,3 +1,4 @@
+import groovy.json.JsonSlurper
 import java.io.FileInputStream
 import java.util.Properties
 
@@ -20,6 +21,22 @@ if (keystorePropertiesFile.exists()) {
 // 없으면 개발용 값: 구글 공식 테스트 AdMob 앱 ID와 가짜 Play 게임즈 ID(랭킹은 꺼짐).
 val admobAppId = (keystoreProperties["admobAppId"] as String?) ?: "ca-app-pub-3940256099942544~3347511713"
 val pgsAppId = (keystoreProperties["pgsAppId"] as String?) ?: "0"
+
+// 사용 기록을 보낼 Firebase 앱 (app/env/google-services.json, git 제외). 없으면 사용 기록만 동작하지 않는다.
+// 값 세 개만 필요해서 google-services 플러그인 없이 문자열 리소스로 넣는다.
+val firebaseConfigFile = rootProject.file("../env/google-services.json")
+val firebaseStrings: Map<String, String> = if (firebaseConfigFile.exists()) {
+    val json = JsonSlurper().parse(firebaseConfigFile, "UTF-8") as Map<*, *>
+    val project = json["project_info"] as Map<*, *>
+    val client = (json["client"] as List<*>).first() as Map<*, *>
+    mapOf(
+        "google_app_id" to (client["client_info"] as Map<*, *>)["mobilesdk_app_id"] as String,
+        "google_api_key" to ((client["api_key"] as List<*>).first() as Map<*, *>)["current_key"] as String,
+        "project_id" to project["project_id"] as String,
+    )
+} else {
+    emptyMap()
+}
 
 android {
     namespace = "com.chosunglove.chosungquiz"
@@ -54,6 +71,7 @@ android {
         manifestPlaceholders["admobAppId"] = admobAppId
         // 숫자만 있는 값은 안드로이드가 정수로 읽어서 SDK가 못 읽는다. 문자열 리소스로 넣어야 한다
         resValue("string", "pgs_app_id", pgsAppId)
+        firebaseStrings.forEach { (name, value) -> resValue("string", name, value) }
     }
 
     signingConfigs {

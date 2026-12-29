@@ -111,6 +111,7 @@ class _GameScreenState extends State<GameScreen> {
     if (!mounted) return;
     if (!_isDaily) services.practiceDeck.markPlayed(widget.chosung);
     _game!.start();
+    services.usage.gameStart(daily: _isDaily);
     _focusAfterBuild();
   }
 
@@ -171,6 +172,16 @@ class _GameScreenState extends State<GameScreen> {
       }
     }
 
+    final rare = game.rareFound.length;
+    services.usage.gameEnd(
+      daily: _isDaily,
+      score: game.score,
+      common: game.found.length - rare,
+      rare: rare,
+      rejected: game.rejected.length,
+      reason: game.endReason!.name,
+      revived: _revived,
+    );
     await services.records.incrementGamesPlayed();
     final newBest = _isDaily ? false : await services.records.savePractice(game.score);
     if (!mounted) return;
