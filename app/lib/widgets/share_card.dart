@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../config.dart';
 import '../core/theme/app_theme.dart';
 import 'chosung_tiles.dart';
+import 'word_count_label.dart';
 
 /// 친구에게 보내는 결과 카드 (이미지로 저장해서 공유).
 ///
@@ -68,22 +69,18 @@ class ShareCard extends StatelessWidget {
           ),
           if (words > 0 || rank != null) ...[
             const SizedBox(height: 10),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (words > 0)
-                  Text(
-                    rareCount > 0 ? '단어 $words개, 희귀 $rareCount개' : '단어 $words개',
-                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: Palette.inkSoft),
-                  ),
-                if (words > 0 && rank != null) const SizedBox(width: 14),
-                if (rank != null)
-                  Text(
-                    '현재 $rank위',
-                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Palette.ink),
-                  ),
-              ],
-            ),
+            // 순위까지 한 줄에 두면 단어가 많을 때 카드 밖으로 넘친다
+            if (words > 0)
+              Text(
+                wordCountLabel(total: words, rare: rareCount),
+                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: Palette.inkSoft),
+              ),
+            if (words > 0 && rank != null) const SizedBox(height: 4),
+            if (rank != null)
+              Text(
+                '현재 $rank위',
+                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Palette.ink),
+              ),
           ],
           if (squares.isNotEmpty) ...[
             const SizedBox(height: 14),

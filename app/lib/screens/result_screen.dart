@@ -17,6 +17,7 @@ import '../widgets/chosung_tiles.dart';
 import '../widgets/reminder_offer_dialog.dart';
 import '../widgets/streak_card.dart';
 import '../widgets/word_chip.dart';
+import '../widgets/word_count_label.dart';
 import 'game_screen.dart';
 import 'ranking_flow.dart';
 import 'share_sheet.dart';
@@ -315,7 +316,7 @@ class _ResultScreenState extends State<ResultScreen> {
             const SizedBox(height: 4),
             Center(
               child: Text(
-                '단어 ${widget.words.length}개${_rareCount > 0 ? ', 희귀 단어 $_rareCount개' : ''}',
+                wordCountLabel(total: widget.words.length, rare: _rareCount),
                 style: const TextStyle(color: Palette.inkSoft, fontSize: 16, fontWeight: FontWeight.w600, height: 1.5),
               ),
             ),
