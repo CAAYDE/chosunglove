@@ -39,6 +39,12 @@ flutter build appbundle --release --dart-define-from-file=env/closed-test.json
 cd .. && py -3 tools/verify_release.py --allow-test-ads
 ```
 
+릴리스 빌드에는 자바 21 이상이 필요합니다(AGP 9.3.1). 기본 자바가 17이면 빌드 전에 Android Studio의 자바를 지정합니다(Git Bash 기준).
+
+```sh
+export GRADLE_OPTS='-Dorg.gradle.java.home="C:/Program Files/Android/Android Studio/jbr"'
+```
+
 업로드 전에는 같은 설정의 릴리스 APK를 에뮬레이터에 설치해 직접 실행해 봅니다. 디버그 빌드에서는 나타나지 않는 문제가 있었습니다([개발 기록](docs/devlog.md)).
 
 ## 사전 데이터
